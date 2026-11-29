@@ -52,7 +52,7 @@ def run(training_path, target_obs_path, output_dir, seed=42, reference_path=None
         raise ValueError("输出路径不能覆盖输入")
     input_records = {str(path): [path.stat().st_size, path.stat().st_mtime_ns]
                      for path in (TRAINING_PATH, TARGET_OBS_PATH)}
-    matrix, training_obs, feature_var, region_pairs = read_training(TRAINING_PATH)
+    matrix, training_obs, feature_var = read_training(TRAINING_PATH)
     feature_names = feature_var.index.astype(str).to_numpy()
     train_rows = np.arange(len(matrix), dtype=np.int64)
     train_labels = training_obs["Subclass"].astype(str).to_numpy()
@@ -76,7 +76,6 @@ def run(training_path, target_obs_path, output_dir, seed=42, reference_path=None
     INPUT_SIGNATURE = hashlib.sha256(memoryview(matrix).cast("B")).hexdigest()
     SPLIT_HASH = hash_text(training_obs.index)
     TARGET_HASH = hash_text(target_labels)
-    region_pairs.to_csv(METHOD_DIR / "region_pairs.csv", index=False)
     if RUN_MODE == "replay":
         if REFERENCE_PATH is None:
             raise ValueError("replay 必须指定历史结果")
@@ -90,7 +89,7 @@ def run(training_path, target_obs_path, output_dir, seed=42, reference_path=None
         finally:
             close_backed(old)
     print({"方法": METHOD, "模式": RUN_MODE, "训练细胞": len(matrix),
-           "原始区间": len(feature_names) - 1000, "追加复制区间": 1000,
+           "天然区间": len(feature_names),
            "完整输出形状": [N_TARGET, len(feature_names)]})
 
 
@@ -436,8 +435,8 @@ def run(training_path, target_obs_path, output_dir, seed=42, reference_path=None
         if [Path(path).stat().st_size, Path(path).stat().st_mtime_ns] != before:
             raise AssertionError("运行期间输入文件发生变化")
     verification = {"方法": METHOD, "运行模式": RUN_MODE, "训练形状": list(matrix.shape),
-        "输出形状": [N_TARGET, len(feature_names)], "原始区间": len(feature_names) - 1000,
-        "训练前复制区间": 1000, "生成后复制": False, "数值最小值": minimum,
+        "输出形状": [N_TARGET, len(feature_names)], "天然区间": len(feature_names),
+        "数值最小值": minimum,
         "数值最大值": maximum, "有限元素数": observed, "输入保持不变": True,
         "训练矩阵SHA256": INPUT_SIGNATURE, "区域轴SHA256": AXIS_HASH,
         "目标标签SHA256": TARGET_HASH, "历史结果": str(REFERENCE_PATH),

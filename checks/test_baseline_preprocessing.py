@@ -18,29 +18,28 @@ class BaselinePreprocessingTest(unittest.TestCase):
         natural[:,1]=np.nan
         natural[:,2]=[.2,.4,np.nan,.8]
         names=[f'region_{index}' for index in range(1000)]
-        names += [f'region_{index}__duplicate_{index:04d}' for index in range(1000)]
         self.training=self.root/'train.h5ad'
         self.target=self.root/'target.h5ad'
         obs=pd.DataFrame({'Subclass':['A','A','B','B']},index=['t1','t2','t3','t4'])
-        ad.AnnData(np.column_stack([natural,natural]),obs=obs,var=pd.DataFrame(index=names)).write_h5ad(self.training)
+        ad.AnnData(natural,obs=obs,var=pd.DataFrame(index=names)).write_h5ad(self.training)
         # 留出数值故意与训练范围不符；适配只能读取其标签和区域轴。
-        ad.AnnData(np.full((2,2000),99,dtype=np.float32),obs=pd.DataFrame({'Subclass':['A','B']},index=['h1','h2']),var=pd.DataFrame(index=names)).write_h5ad(self.target)
+        ad.AnnData(np.full((2,1000),99,dtype=np.float32),obs=pd.DataFrame({'Subclass':['A','B']},index=['h1','h2']),var=pd.DataFrame(index=names)).write_h5ad(self.target)
     def tearDown(self):self.temporary.cleanup()
-    def test_training_only_medians_preserve_zero_and_duplicate_columns(self):
+    def test_training_only_medians_preserve_zero_and_natural_axis(self):
         before=hashlib.sha256(self.training.read_bytes()).hexdigest()
         path,target,report=prepare_imputed_training(self.training,self.target,self.root/'cache')
         filled=ad.read_h5ad(path)
         np.testing.assert_array_equal(filled.X[:,0],np.array([0,.5,1,.5],dtype=np.float32))
         np.testing.assert_allclose(filled.X[:,1],.2)
         self.assertEqual(filled.X[2,2],np.float32(.4))
-        np.testing.assert_array_equal(filled.X[:,:1000],filled.X[:,1000:])
+        self.assertEqual(filled.shape, (4,1000))
         self.assertTrue(np.isfinite(filled.X).all())
         self.assertEqual(target['Subclass'].tolist(),['A','B'])
         self.assertEqual(before,hashlib.sha256(self.training.read_bytes()).hexdigest())
     def test_cache_rejects_changed_training(self):
         prepare_imputed_training(self.training,self.target,self.root/'cache')
         item=ad.read_h5ad(self.training)
-        item.X[0,3]=.7;item.X[0,1003]=.7
+        item.X[0,3]=.7
         item.write_h5ad(self.training)
         with self.assertRaises(ValueError):prepare_imputed_training(self.training,self.target,self.root/'cache')
     def test_parallel_cold_cache_publishes_complete_files(self):

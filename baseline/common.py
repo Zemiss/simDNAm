@@ -19,8 +19,8 @@ def parse_arguments(method, argv=None, neural=False, reference=True):
         parser.add_argument('--replay-root', type=Path, help='可选：核对并重放既有历史中间结果')
     args = parser.parse_args(argv)
     require_environment()
-    prepared = OUTPUTS / 'preprocessing' / args.dataset
+    prepared = OUTPUTS / 'preprocessing-natural' / args.dataset
     args.training = (args.training or prepared / 'TrainingReal.h5ad').expanduser().resolve()
     args.target = (args.target or prepared / 'HeldoutReal.h5ad').expanduser().resolve()
-    args.output = check_output(args.output or OUTPUTS / 'baseline' / args.dataset / method)
+    args.output = check_output(args.output or OUTPUTS / 'baseline-natural' / args.dataset / method)
     return args

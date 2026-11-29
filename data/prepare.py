@@ -12,7 +12,7 @@ from data.preprocessing import prepare_dataset
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='质控、分层划分并追加 1000 个真实复制区域')
+    parser = argparse.ArgumentParser(description='质控、分层划分并保留天然区域轴')
     parser.add_argument('--dataset', default='liu2023/full', help='数据集标识')
     parser.add_argument('--inputs', nargs='+', type=Path, help='一个或多个原始 H5AD')
     parser.add_argument('--output', type=Path, help='新的预处理输出目录')
@@ -24,7 +24,7 @@ def main(argv=None):
         for accession in ('GSE213221','GSE215213','GSE215342','GSE230224','GSE230226')]
     for path in paths:
         path.resolve().relative_to(DATA_ROOT.resolve())
-    output = check_output(args.output or OUTPUTS / 'preprocessing' / args.dataset)
+    output = check_output(args.output or OUTPUTS / 'preprocessing-natural' / args.dataset)
     print(json.dumps(prepare_dataset(paths, output, args.seed, args.test_fraction), ensure_ascii=False, indent=2))
 
 

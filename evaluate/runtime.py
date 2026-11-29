@@ -9,10 +9,11 @@ import sys
 import anndata as ad
 import numpy as np
 import pandas as pd
+from scipy.sparse import issparse
 import yaml
 from threadpoolctl import threadpool_limits
 from data.paths import PROJECT, SERVER, check_output, require_environment
-from data.evaluation import dense_block, read_labels, region_pairs, validate_real_duplicates, validate_region_axis, sample_rows
+from data.evaluation import dense_block, natural_region_count, read_labels, validate_region_axis, sample_rows
 from evaluate.plotting import plt
 
 def load_config(config_path):
@@ -22,17 +23,17 @@ def load_config(config_path):
     required = {"real_h5ad", "synthetic_h5ad", "output_dir"}
     if not required.issubset(config) or not isinstance(config["synthetic_h5ad"], dict) or not config["synthetic_h5ad"]:
         raise ValueError("请填写 real_h5ad、非空 synthetic_h5ad 方法映射和 output_dir")
-    defaults = {"reference_h5ad": None, "region_pairs_csv": None, "label_key": "Subclass",
-        "duplicate_count": 1000, "seed": 42, "evaluation_cells": None, "a3_top_regions": 50000,
+    defaults = {"reference_h5ad": None, "label_key": "Subclass",
+        "seed": 42, "evaluation_cells": None, "a3_top_regions": 50000,
         "pca_components": 50, "milisi_neighbors": 30, "umap_seed": 2022, "spearman_top_regions": 2000,
-        "a1_regions_csv": None, "genome_assembly": None, "read_in_memory": False}
+        "a1_regions_csv": None, "genome_assembly": None, "read_in_memory": False, "densify_sparse": False}
     config = {**defaults, **config}
     if not isinstance(config["read_in_memory"], bool):
         raise ValueError("read_in_memory必须为布尔值")
+    if not isinstance(config["densify_sparse"], bool) or (config["densify_sparse"] and not config["read_in_memory"]):
+        raise ValueError("densify_sparse 必须为布尔值，启用时需要 read_in_memory")
     if config["label_key"] != "Subclass":
         raise ValueError("本流程统一使用真实类型 Subclass，请将真实标签字段改名为 Subclass")
-    if config["duplicate_count"] != 1000:
-        raise ValueError("本流程固定最后 1000 个区间为复制区间")
     for key in ("a3_top_regions", "pca_components", "milisi_neighbors", "spearman_top_regions"):
         if not isinstance(config[key], int) or isinstance(config[key], bool) or config[key] < 2:
             raise ValueError(f"{key} 必须为不小于 2 的整数")
@@ -45,7 +46,7 @@ def load_config(config_path):
     return config
 
 
-def run_evaluation(config_path, experiment, evaluator):
+def run_evaluation(config_path, experiment, evaluator, *, compact=False, uses_plot_regions=False):
     config_path = Path(config_path).expanduser().resolve()
     config = load_config(config_path)
     def resolve_path(value):
@@ -57,15 +58,16 @@ def run_evaluation(config_path, experiment, evaluator):
     paths = {"真实数据": resolve_path(config["real_h5ad"]),
              **{name: resolve_path(value) for name, value in config["synthetic_h5ad"].items()}}
     reference_path = resolve_path(config["reference_h5ad"]) if config["reference_h5ad"] else paths["真实数据"]
-    pair_path = resolve_path(config["region_pairs_csv"]) if config["region_pairs_csv"] else None
     region_path = resolve_path(config["a1_regions_csv"]) if config.get("a1_regions_csv") else None
     output = resolve_path(config["output_dir"]) / experiment
     check_output(output)
     all_paths = set(paths.values()) | {reference_path}
-    if pair_path:
-        all_paths.add(pair_path)
-    if experiment == "A1" and region_path:
+    if (experiment == "A1" or uses_plot_regions) and region_path:
         all_paths.add(region_path)
+    if experiment in {"A2", "benchmark/quick", "benchmark/full"} and config.get("a2_excluded_pairs_csv"):
+        excluded_pairs_path = resolve_path(config["a2_excluded_pairs_csv"])
+        config["a2_excluded_pairs_csv"] = str(excluded_pairs_path)
+        all_paths.add(excluded_pairs_path)
     if any(path.is_relative_to(output) for path in all_paths):
         raise ValueError("输出目录不能包含输入文件，以免覆盖输入；请选择独立的评估输出目录")
     for path in all_paths:
@@ -76,8 +78,9 @@ def run_evaluation(config_path, experiment, evaluator):
     records = [{"路径": str(path), "字节数": path.stat().st_size, "修改时间纳秒": path.stat().st_mtime_ns}
                for path in sorted(all_paths)]
     output.mkdir(parents=True, exist_ok=True)
-    (output / "figures").mkdir(exist_ok=True)
-    report = {"状态": "运行中", "标签字段": "Subclass", "最后复制区间数": 1000, "方法": methods,
+    if not compact:
+        (output / "figures").mkdir(exist_ok=True)
+    report = {"状态": "运行中", "标签字段": "Subclass", "方法": methods,
               "参照模式": "独立训练真实参照" if reference_path != paths["真实数据"] else "评估真实数据拟合参照，非独立留出评估",
               "配置": config, "配置路径": str(config_path), "输入文件": records, "Python解释器": sys.executable,
               "依赖版本": {name: importlib.metadata.version(name) for name in
@@ -91,6 +94,8 @@ def run_evaluation(config_path, experiment, evaluator):
             for name, path in paths.items():
                 item = ad.read_h5ad(path, backed=None if config.get("read_in_memory", False) else "r")
                 stack.callback(item.file.close)
+                if config["densify_sparse"] and issparse(item.X):
+                    item.X = item.X.toarray()
                 datasets[name] = item
             real = datasets["真实数据"]
             if reference_path == paths["真实数据"]:
@@ -102,44 +107,42 @@ def run_evaluation(config_path, experiment, evaluator):
                 if len(real.obs_names.intersection(item.obs_names)):
                     raise ValueError("独立训练参照与评估真实细胞 ID 重叠，请提供分离后的数据")
             for name, item in datasets.items():
+                if natural_region_count(item.var_names) != item.n_vars:
+                    raise ValueError(f"{name} 必须使用天然区域轴")
                 validate_region_axis(real, item)
-                if not item.obs_names.is_unique:
-                    raise ValueError(f"{name} 的细胞 ID 不唯一")
-            pairs = region_pairs(real, pair_path=pair_path)
-            validate_real_duplicates(real, pairs)
-            if datasets["训练参照"] is not real:
-                validate_real_duplicates(datasets["训练参照"], pairs)
-            natural_count = real.n_vars - 1000
+                if not item.n_vars or not item.obs_names.is_unique or not item.var_names.is_unique:
+                    raise ValueError(f"{name} 的区域轴为空，或细胞、区域 ID 不唯一")
+            natural_count = real.n_vars
             count = real.n_obs if config["evaluation_cells"] is None else config["evaluation_cells"]
             rows = {name: sample_rows(item, count, config["seed"]) for name, item in datasets.items() if name != "训练参照"}
             rows["训练参照"] = np.arange(datasets["训练参照"].n_obs)
             labels = {name: read_labels(item, rows[name]) for name, item in datasets.items()}
             if experiment == "A3" and 2 * count <= config["milisi_neighbors"]:
                 raise ValueError("合并细胞数必须大于 miLISI 近邻数")
-            pairs.to_csv(output / "region_pairs.csv", index=False)
-            pd.concat([pd.DataFrame({"数据集": name, "原行索引": selected,
-                "细胞ID": datasets[name].obs_names[selected], "细胞类型": labels[name]})
-                for name, selected in rows.items()], ignore_index=True).to_csv(output / "selected_cells.csv", index=False)
+            if not compact:
+                pd.concat([pd.DataFrame({"数据集": name, "原行索引": selected,
+                    "细胞ID": datasets[name].obs_names[selected], "细胞类型": labels[name]})
+                    for name, selected in rows.items()], ignore_index=True).to_csv(output / "selected_cells.csv", index=False)
             report.update({"评估细胞数": count, "真实参照细胞数": len(rows["训练参照"]), "原始区间数": natural_count,
-                           "总区间数": real.n_vars, "A1_A3排除末尾复制列": True})
+                           "指标使用天然区域": True})
             write_report()
-            print(f"输入校验通过：原始区间 {natural_count}，复制区间 1000，每种方法评估 {count} 个细胞。", flush=True)
+            print(f"输入校验通过：天然区间 {natural_count}，每种方法评估 {count} 个细胞。", flush=True)
 
-            summary, details = evaluator(datasets, rows, methods, pairs, natural_count, output, config, region_path)
+            summary, details = evaluator(datasets, rows, methods, natural_count, output, config, region_path)
             report.update(details)
             diagnostics = []
-            for name in ["真实数据", *methods]:
-                for domain, start, stop in [("原始区间", 0, natural_count), ("复制区间", natural_count, real.n_vars)]:
-                    valid, outside = 0, 0
-                    for left in range(start, stop, 512):
-                        block = dense_block(datasets[name], rows[name], slice(left, min(left + 512, stop)))
-                        finite = np.isfinite(block)
-                        valid += int(finite.sum())
-                        outside += int((finite & ((block < 0) | (block > 1))).sum())
-                    diagnostics.append({"数据集": name, "区间范围": domain, "有限观测数": valid,
-                        "缺失比例": 1 - valid / (len(rows[name]) * (stop - start)),
-                        "超出0到1比例": outside / valid if valid else np.nan})
-            pd.DataFrame(diagnostics).to_csv(output / "input_diagnostics.csv", index=False)
+            for name in ([] if compact else ["真实数据", *methods]):
+                valid, outside = 0, 0
+                for left in range(0, natural_count, 512):
+                    block = dense_block(datasets[name], rows[name], slice(left, min(left + 512, natural_count)))
+                    finite = np.isfinite(block)
+                    valid += int(finite.sum())
+                    outside += int((finite & ((block < 0) | (block > 1))).sum())
+                diagnostics.append({"数据集": name, "区间范围": "原始区间", "有限观测数": valid,
+                    "缺失比例": 1 - valid / (len(rows[name]) * natural_count),
+                    "超出0到1比例": outside / valid if valid else np.nan})
+            if diagnostics:
+                pd.DataFrame(diagnostics).to_csv(output / "input_diagnostics.csv", index=False)
             for record in records:
                 path = Path(record["路径"])
                 if path.stat().st_size != record["字节数"] or path.stat().st_mtime_ns != record["修改时间纳秒"]:

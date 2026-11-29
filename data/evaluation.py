@@ -1,15 +1,25 @@
-"""统一评估的数据读取、复制配对和真实参照预处理。"""
+"""统一评估的数据读取和真实参照预处理。"""
 
-from pathlib import Path
 import re
 
 import numpy as np
-import pandas as pd
+
+
+def natural_region_count(axis):
+    """识别历史文件的复制尾列。天然区域轴使用全部列。"""
+    copied = np.flatnonzero([re.fullmatch(r".+__duplicate_\d+", str(name)) is not None for name in axis])
+    if not len(copied):
+        return len(axis)
+    start = int(copied[0])
+    if start == 0 or not np.array_equal(copied, np.arange(start, len(axis))):
+        raise ValueError("历史复制区域必须连续位于区域轴末尾")
+    return start
 
 
 def validate_region_axis(real, item):
-    """指标依赖严格对应的区域轴，禁止静默取交集或重排末尾复制区间。"""
-    if not item.var_names.equals(real.var_names):
+    """评估区域轴必须逐列对应。"""
+    real_axis, item_axis = real.var_names, item.var_names
+    if not item_axis.equals(real_axis):
         raise ValueError("输入数据的区域名称或顺序与真实数据不一致")
 
 
@@ -49,59 +59,6 @@ def read_labels(item, rows, label_key="Subclass"):
     if np.any(np.char.strip(labels.astype(str)) == ""):
         raise ValueError("真实类型标签不能为空")
     return labels
-
-
-def region_pairs(real, duplicate_count=1000, pair_path=None):
-    """验证原区间到末尾复制区间的映射；不凭随机种子猜测对应关系。"""
-    natural_count = real.n_vars - duplicate_count
-    if duplicate_count <= 0 or natural_count < duplicate_count or not real.var_names.is_unique:
-        raise ValueError("区域名称必须唯一，原始区域数必须不少于复制区域数")
-    original_names = real.var_names[:natural_count]
-    copied_names = real.var_names[natural_count:]
-    if pair_path is None:
-        indices = []
-        for name in copied_names:
-            match = re.fullmatch(r"(.+)__duplicate_\d+", str(name))
-            if match is None or match.group(1) not in original_names:
-                raise ValueError("无法从复制区间名称确定来源，请提供 region_pairs.csv")
-            indices.append(original_names.get_loc(match.group(1)))
-        pairs = pd.DataFrame({"原region索引": indices,
-                              "复制region索引": np.arange(natural_count, real.n_vars)})
-    else:
-        pairs = pd.read_csv(Path(pair_path)).rename(columns={
-            "original_index": "原region索引", "duplicate_index": "复制region索引",
-            "original_region": "原region", "duplicate_region": "复制region",
-        })
-    required = ["原region索引", "复制region索引"]
-    if not set(required).issubset(pairs.columns) or len(pairs) != duplicate_count:
-        raise ValueError(f"复制对应表必须包含原region索引、复制region索引，共 {duplicate_count} 行")
-    pairs = pairs.copy()
-    for column in required:
-        values = pd.to_numeric(pairs[column], errors="coerce").to_numpy(dtype=float)
-        if not np.all(np.isfinite(values)) or not np.all(values == np.floor(values)):
-            raise ValueError("复制对应表的区域索引必须为从 0 开始的整数")
-        pairs[column] = values.astype(np.int64)
-    pairs = pairs.sort_values("复制region索引").reset_index(drop=True)
-    if not np.array_equal(pairs["复制region索引"], np.arange(natural_count, real.n_vars)):
-        raise ValueError(f"复制对应表必须恰好覆盖最后 {duplicate_count} 个区间")
-    indices = pairs["原region索引"].to_numpy()
-    if np.any(indices < 0) or np.any(indices >= natural_count) or len(np.unique(indices)) != duplicate_count:
-        raise ValueError("复制来源必须是互不重复的原始区间索引")
-    for column, expected in [("原region", original_names[indices]), ("复制region", copied_names)]:
-        if column in pairs and not np.array_equal(pairs[column].astype(str), expected.astype(str)):
-            raise ValueError(f"复制对应表的 {column} 名称与实际区域轴不一致")
-        pairs[column] = expected.to_numpy(dtype=str)
-    return pairs[["原region索引", "复制region索引", "原region", "复制region"]]
-
-
-def validate_real_duplicates(real, pairs):
-    """真实数据的复制值及缺失位置必须与来源相同；合成复制列不做此限制。"""
-    for start in range(0, real.n_obs, 64):
-        rows = np.arange(start, min(start + 64, real.n_obs))
-        left = dense_block(real, rows, pairs["原region索引"].to_numpy())
-        right = dense_block(real, rows, pairs["复制region索引"].to_numpy())
-        if not np.array_equal(left, right, equal_nan=True):
-            raise ValueError("真实数据的最后复制区间与来源值或缺失位置不一致")
 
 
 def natural_reference_statistics(item, rows, natural_count, label_key="Subclass", chunk_size=512):

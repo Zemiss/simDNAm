@@ -1,0 +1,77 @@
+{
+  "tuning_pairs_excluded_per_subclass": {
+    "L2/3 IT CTX Glut": 0,
+    "L6 CT CTX Glut": 1,
+    "L4/5 IT CTX Glut": 1
+  },
+  "number_distinct_internal_tuning_pairs": 180,
+  "chromosome_bootstrap": "paired resampling of 19 autosomes with replacement, cells and generated outputs fixed",
+  "chromosome_bootstrap_replicates": 3000,
+  "classes": {
+    "L2/3 IT CTX Glut": 254,
+    "L6 CT CTX Glut": 216,
+    "L4/5 IT CTX Glut": 196
+  },
+  "eligibility": "autosomal 10kb windows, >=50% observed and variable in same-subclass training",
+  "pairs_per_subclass_per_bin": 3000,
+  "distance_bins": [
+    "10 kb",
+    "20-50 kb",
+    "60-100 kb",
+    "110-500 kb",
+    "510-2000 kb",
+    "5-10 Mb"
+  ],
+  "joint_observations_minimum": 30,
+  "primary_metric": "macro-MAE of 5 signed within-subclass mean Pearson excesses over the 5-10 Mb same-chromosome anchor",
+  "comparison": "common valid pairs across all methods and controls; no imputation",
+  "control_1": "independent same-size real sample, exact matching of source_dataset quotas; excluded from selection",
+  "control_2": "independent per-region shuffle within heldout subclass, retaining original missing positions",
+  "seed": 42,
+  "input_signatures": {
+    "training": [
+      1131070637,
+      1795015629055418277
+    ],
+    "Real_Heldout": [
+      292941060,
+      1795015663826303414
+    ],
+    "simscDNAm": [
+      444048104,
+      1795017526435064091
+    ],
+    "simDNAm": [
+      719346919,
+      1795850445396344775
+    ],
+    "FittedMarginal": [
+      633001282,
+      1795015838854974107
+    ],
+    "Independent_ZOIB": [
+      690812042,
+      1795760022918017388
+    ],
+    "PCA_GMM": [
+      1252269074,
+      1795760293117624146
+    ],
+    "simATAC": [
+      180967609,
+      1795017248038313929
+    ],
+    "simCAS": [
+      348347596,
+      1795017388624660800
+    ],
+    "Standard_VAE": [
+      1019842871,
+      1795760512192851713
+    ],
+    "Standard_Latent_Diffusion": [
+      1269627592,
+      1795760519292976654
+    ]
+  }
+}

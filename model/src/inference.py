@@ -1,4 +1,4 @@
-"""checkpoint、训练掩码和已拟合联合秩映射的独立推理。"""
+"""从 checkpoint 独立生成并施加训练缺失掩码。"""
 from pathlib import Path
 import json
 import anndata as ad
@@ -28,6 +28,9 @@ def run_inference(trained_run, training_path, target_obs_path, output_dir, seed=
     training_report = json.loads((trained_run / "completed.json").read_text(encoding="utf-8"))
     cache_run = Path(training_report.get("训练缓存目录", str(trained_run)))
     model, checkpoint = load_cvae_model(model_root / "model.pt", device)
+    axis_hash = training_report.get("区域轴SHA256")
+    if not model.dual_output:
+        axis_hash = json.loads((model_root / "alignment/metadata.json").read_text(encoding="utf-8"))["区域轴SHA256"]
     if sampling_steps is None:
         sampling_steps = min(TrainingConfig.DDIM_SAMPLING_STEPS, model.diffusion_timesteps)
     elif not 1 <= sampling_steps <= model.diffusion_timesteps:
@@ -39,7 +42,7 @@ def run_inference(trained_run, training_path, target_obs_path, output_dir, seed=
         audit = pd.read_csv(cache_run / "work/input_cell_audit.csv")
         if (training.shape != matrix.shape
                 or training.n_vars != checkpoint["input_dim"]
-                or feature_axis_hash(training.var_names) != json.loads((model_root / "alignment/metadata.json").read_text(encoding="utf-8"))["区域轴SHA256"]
+                or feature_axis_hash(training.var_names) != axis_hash
                 or not np.array_equal(training.obs_names.astype(str), audit["cell_id"].astype(str))
                 or not np.array_equal(training.obs["Subclass"].astype(str), audit["Subclass"].astype(str))):
             raise ValueError("训练输入与 checkpoint、缓存细胞或标签不一致")
@@ -54,13 +57,15 @@ def run_inference(trained_run, training_path, target_obs_path, output_dir, seed=
         class_lookup = {str(name): index for index, name in enumerate(checkpoint["class_names"])}
         indices = np.array([class_lookup[label] for label in labels], dtype=np.int64)
         output_dir.mkdir(parents=True, exist_ok=True)
-        raw_path, masked_path = output_dir / "raw.h5ad", output_dir / "masked.h5ad"
+        raw_path = output_dir / "raw.h5ad"
+        masked_path = output_dir / ("data.h5ad" if model.dual_output else "masked.h5ad")
         write_synthetic_h5ad(raw_path, model, indices, labels, training.var, names,
             sampling_steps, device, seed)
         validate_synthetic_h5ad(raw_path, names, len(labels))
         write_training_mask_h5ad(raw_path, masked_path, matrix,
             training.obs["Subclass"].astype(str).to_numpy(), fit_rows, seed)
-        apply_joint_mapping(masked_path, output_dir / "data.h5ad", model_root / "alignment")
+        if not model.dual_output:
+            apply_joint_mapping(masked_path, output_dir / "data.h5ad", model_root / "alignment")
         write_json(output_dir / "run_summary.json", {"状态": "完成", "方法": "simscDNAm",
             "训练目录": str(trained_run), "目标配额来源": str(target_obs_path),
             "生成细胞数": len(labels), "数据": str(output_dir / "data.h5ad"), "种子": seed,
@@ -87,8 +92,8 @@ def main(argv=None):
     parser.add_argument('--device', help='计算设备，例如 cuda:0 或 cpu')
     args = parser.parse_args(argv)
     require_environment()
-    prepared = OUTPUTS / 'preprocessing' / args.dataset
-    run_inference(args.trained_run or OUTPUTS / 'model' / args.dataset,
+    prepared = OUTPUTS / 'preprocessing-natural' / args.dataset
+    run_inference(args.trained_run or OUTPUTS / 'model-natural' / args.dataset,
         args.training or prepared / 'TrainingReal.h5ad', args.target or prepared / 'HeldoutReal.h5ad',
         args.output or OUTPUTS / 'inference' / args.dataset / 'simscDNAm', args.seed, args.device,
         sampling_steps=args.sampling_steps)

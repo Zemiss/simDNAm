@@ -1,0 +1,73 @@
+panel,method,metric,injected_effect_sd,value
+a,Held-out real,Adjusted Rand index,,0.5140243792470915
+a,simDNAm,Adjusted Rand index,,0.5641946260612611
+a,Independent ZOIB,Adjusted Rand index,,0.7901253296871426
+a,PCA-GMM,Adjusted Rand index,,0.6406072249157653
+a,simATAC,Adjusted Rand index,,0.7119879110034749
+a,simCAS,Adjusted Rand index,,0.3861967510567717
+a,Standard VAE,Adjusted Rand index,,0.0099595391288836
+a,Standard Latent Diffusion,Adjusted Rand index,,0.8546626346738209
+b,Held-out real,Macro-F1,,0.7231304911671347
+b,simDNAm,Macro-F1,,0.7419811966202606
+b,Independent ZOIB,Macro-F1,,0.91194955538597
+b,PCA-GMM,Macro-F1,,0.8558578271625653
+b,simATAC,Macro-F1,,0.2709397630489791
+b,simCAS,Macro-F1,,0.7271961134211361
+b,Standard VAE,Macro-F1,,0.0184534588917059
+b,Standard Latent Diffusion,Macro-F1,,0.423597902818682
+c,Held-out real,Directional recall,0.3,0.0184008941238803
+c,Held-out real,Directional recall,0.6,0.8205651363657593
+c,Held-out real,Directional recall,1.0,0.9944807144722042
+c,simDNAm,Directional recall,0.3,0.0240719374904453
+c,simDNAm,Directional recall,0.6,0.8136060584715264
+c,simDNAm,Directional recall,1.0,0.9941961243402346
+c,Independent ZOIB,Directional recall,0.3,0.0519432978863773
+c,Independent ZOIB,Directional recall,0.6,0.9030701494468576
+c,Independent ZOIB,Directional recall,1.0,1.0
+c,PCA-GMM,Directional recall,0.3,0.0875236272630963
+c,PCA-GMM,Directional recall,0.6,0.900375385790949
+c,PCA-GMM,Directional recall,1.0,1.0
+c,simATAC,Directional recall,0.3,0.0515355022102985
+c,simATAC,Directional recall,0.6,0.9107192039097056
+c,simATAC,Directional recall,1.0,1.0
+c,simCAS,Directional recall,0.3,0.0413624261755697
+c,simCAS,Directional recall,0.6,0.9054640567763814
+c,simCAS,Directional recall,1.0,1.0
+c,Standard VAE,Directional recall,0.3,0.1089041303908965
+c,Standard VAE,Directional recall,0.6,0.8884548314821238
+c,Standard VAE,Directional recall,1.0,1.0
+c,Standard Latent Diffusion,Directional recall,0.3,0.0780127526351694
+c,Standard Latent Diffusion,Directional recall,0.6,0.9091580256895364
+c,Standard Latent Diffusion,Directional recall,1.0,1.0
+d,Held-out real,Empirical FDR,0.0,0.0
+d,Held-out real,Empirical FDR,0.3,0.0047619047619047
+d,Held-out real,Empirical FDR,0.6,0.0314923739682425
+d,Held-out real,Empirical FDR,1.0,0.0350151584519042
+d,simDNAm,Empirical FDR,0.0,0.0
+d,simDNAm,Empirical FDR,0.3,0.033582621082621
+d,simDNAm,Empirical FDR,0.6,0.0344656543773297
+d,simDNAm,Empirical FDR,1.0,0.0357357812024358
+d,Independent ZOIB,Empirical FDR,0.0,0.0
+d,Independent ZOIB,Empirical FDR,0.3,0.0267692383429727
+d,Independent ZOIB,Empirical FDR,0.6,0.0369480873445009
+d,Independent ZOIB,Empirical FDR,1.0,0.0375229345402258
+d,PCA-GMM,Empirical FDR,0.0,0.0666666666666666
+d,PCA-GMM,Empirical FDR,0.3,0.0816910450873558
+d,PCA-GMM,Empirical FDR,0.6,0.080047975070528
+d,PCA-GMM,Empirical FDR,1.0,0.0808307814764171
+d,simATAC,Empirical FDR,0.0,0.0666666666666666
+d,simATAC,Empirical FDR,0.3,0.0546714379504598
+d,simATAC,Empirical FDR,0.6,0.0415141636708796
+d,simATAC,Empirical FDR,1.0,0.0420603081742931
+d,simCAS,Empirical FDR,0.0,0.0
+d,simCAS,Empirical FDR,0.3,0.0077766340710241
+d,simCAS,Empirical FDR,0.6,0.0084620150185502
+d,simCAS,Empirical FDR,1.0,0.0084370264144643
+d,Standard VAE,Empirical FDR,0.0,0.0
+d,Standard VAE,Empirical FDR,0.3,0.0302535969358331
+d,Standard VAE,Empirical FDR,0.6,0.0463365750441732
+d,Standard VAE,Empirical FDR,1.0,0.0525194310686097
+d,Standard Latent Diffusion,Empirical FDR,0.0,0.0
+d,Standard Latent Diffusion,Empirical FDR,0.3,0.0463195980012123
+d,Standard Latent Diffusion,Empirical FDR,0.6,0.0571035717856026
+d,Standard Latent Diffusion,Empirical FDR,1.0,0.0576629556603897

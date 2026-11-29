@@ -1,0 +1,54 @@
+{
+  "source": "simDNAm/liu2023/natural",
+  "source_sha256": {
+    "低秩载荷.pt": "18e3d151281a020cb6524d964f015e8ac8bfd3b094254a451d2c6b6bc306ad64",
+    "联合解码选模.json": "e607f640c10787d751846d0b32dfb475969d42d9c55a5a290722dc8b9d7b8a45"
+  },
+  "rank": 32,
+  "strength": 1.5,
+  "cells_per_batch": 128,
+  "dtype": "float32（禁用 TF32）",
+  "pytorch": "2.13.0.dev20260511+cu132",
+  "pytorch_cuda": "13.2",
+  "gpu": "NVIDIA RTX A6000",
+  "cuda_visible_devices": "GPU-97f5d718-d392-87f8-4e35-a33ac3bc0486",
+  "paired_regions": [
+    1024,
+    4096,
+    8192
+  ],
+  "full_regions": 272544,
+  "seed": 42,
+  "repeats": 3,
+  "warmup_batches_per_size_and_method": 5,
+  "measured_batches_per_repeat": 30,
+  "region_selection": "以种子 42 在 CPU 上打乱发布区域轴，各配对尺寸截取排列前 d 项后按原顺序排序。全尺寸使用完整发布区域轴。",
+  "low_rank": "令 W 为发布载荷乘以选中强度，D = diag(sqrt(1 + row_sum(W²)))。生成 Φ((F Wᵀ + E) D⁻¹)，F、E 为独立标准高斯矩阵。",
+  "dense": "显式构建 R = D⁻¹(W Wᵀ + I) D⁻¹，计算完整下三角 Cholesky 因子 L。生成 Φ(E Lᵀ)，其中 E 为标准高斯矩阵，矩阵乘法使用 PyTorch 通用稠密 GEMM。",
+  "shared_marginals": "两种实现均输出逐区域标准高斯 CDF 分位数，可接入同一四状态逆边际映射与独立缺失门控。本微基准从已加载的载荷开始，在计算出分位数时结束。",
+  "sample_tensor_layout": "两种实现都在每个 128 细胞批次一次生成全部 d 个区域的分位数张量。发布生成入口按 2,048 区域分块。",
+  "setup_seconds": "计时从 GPU 上同一份原始载荷开始，低秩构建缩放载荷和归一化向量，稠密构建相关矩阵并做 Cholesky 分解。排除读盘和设备传输。",
+  "sample_seconds": "保留构建结果，每轮计时 30 批新随机数、矩阵乘法和高斯 CDF，报告单批均值。使用 CPU 单调时钟计墙钟时间，并在每个计时阶段边界同步 CUDA。",
+  "peak_gpu_mib": "两阶段各自的 PyTorch 已分配张量显存峰值取较大值，包括共用的 GPU 载荷输入、阶段内中间值和留存的采样表示。",
+  "representation_bytes": "低秩为缩放载荷与归一化向量。稠密为一个未压缩的 float32 Cholesky 因子。",
+  "full_dense_representation_bytes_theoretical": 297120927744,
+  "full_dense_scope": "全尺寸稠密因子仅计算单个 float32 张量的理论存储字节。未构建，也未测量采样或显存峰值。",
+  "covariance_validation": "对所有配对尺寸，用 float64 分块比较 float32 Cholesky 因子重建的 R 与由相同载荷独立计算的双精度低秩相关矩阵。三项误差的阈值均为 1e-6。",
+  "covariance_errors_by_regions": {
+    "1024": {
+      "max_absolute_correlation_error": 4.0974835413543076e-07,
+      "max_absolute_unit_diagonal_error": 4.0974835435747536e-07,
+      "relative_frobenius_error": 1.6412565269050738e-07
+    },
+    "4096": {
+      "max_absolute_correlation_error": 6.260821123760252e-07,
+      "max_absolute_unit_diagonal_error": 6.260821123760252e-07,
+      "relative_frobenius_error": 4.72155469883613e-07
+    },
+    "8192": {
+      "max_absolute_correlation_error": 8.348187523488093e-07,
+      "max_absolute_unit_diagonal_error": 8.348187523488093e-07,
+      "relative_frobenius_error": 7.812052347826415e-07
+    }
+  }
+}

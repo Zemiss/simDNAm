@@ -1,0 +1,4 @@
+locus,window,region_mm10,label,subclass_1,subclass_2,reference_panel,mapping,doi
+Tle4,Tle4 body,chr19_14580001_14590000,Chr 19: 14.58–14.59 Mb,L6 CT CTX Glut,Pvalb Gaba,Fig. 1d,位于原文展示的基因体范围内,10.1038/s41586-023-06805-y
+Rasgrf2,Rasgrf2 DMR window,chr13_92020001_92030000,Chr 13: 92.02–92.03 Mb,L2/3 IT CTX Glut,L6 CT CTX Glut,Fig. 3e,完整包含原文报告的 chr13:92027775–92028983 DMR,10.1038/s41586-023-06805-y
+Lingo2,Lingo2 boundary window,chr4_36960001_36970000,Chr 4: 36.96–36.97 Mb,L2/3 IT CTX Glut,L6 CT CTX Glut,"Fig. 4e,f",包含原文报告的 chr4:36950000–36975000 TSS 区间的中点,10.1038/s41586-023-06805-y

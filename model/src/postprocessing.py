@@ -108,7 +108,7 @@ def fit_rank_factors(reference,n_components):
     factors=pca.fit_transform(scores)
     gram=factors.T.astype(np.float64)@factors.astype(np.float64)
     centered=scores-pca.mean_
-    # 所有区域都走同一回归；不按复制配对表构造或重写任何列。
+    # 所有区域使用同一回归流程。
     basis=np.linalg.solve(gram+np.eye(n_components)*max(np.trace(gram)/n_components,1)*1e-7,
                           factors.T@centered).T.astype(np.float32)
     covariance=(gram/max(len(reference)-1,1)).astype(np.float64)
@@ -280,8 +280,7 @@ def apply_joint_mapping(masked_path,output_path,models_dir):
     result.uns['simscDNAm']={'方法':'simscDNAm','版本':'1.0',
         '流程':'CVAE + training mask + joint rank mapping','因子上限':metadata['因子上限'],
         '投影强度':1.,'fit细胞数':len(metadata['fit行']),
-        '映射参数SHA256':hashlib.sha256(metadata_path.read_bytes()).hexdigest(),
-        '未使用复制配对重写输出':True}
+        '映射参数SHA256':hashlib.sha256(metadata_path.read_bytes()).hexdigest()}
     output_path.parent.mkdir(parents=True,exist_ok=True)
     partial=output_path.with_suffix('.h5ad.partial')
     result.write_h5ad(partial,compression='gzip',compression_opts=1)

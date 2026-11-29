@@ -1,24 +1,18 @@
-# 本地示例；相对路径以本文件所在目录为起点。只填写已完成的生成方法。
-real_h5ad: ../outputs/preprocessing/liu2023/full/HeldoutReal.h5ad
-reference_h5ad: ../outputs/preprocessing/liu2023/full/TrainingReal.h5ad
+# 相对路径以本文件所在目录为起点。
+real_h5ad: ../outputs/min10-natural/preprocessing/liu2023/full/HeldoutReal.h5ad
+reference_h5ad: ../outputs/min10-natural/preprocessing/liu2023/full/TrainingReal.h5ad
 synthetic_h5ad:
-  simscDNAm: ../outputs/model/liu2023/full/simscDNAm/data.h5ad
-  FittedMarginal: ../outputs/baseline/liu2023/full/FittedMarginal/data.h5ad
-  simATAC: ../outputs/baseline/liu2023/full/simATAC/data.h5ad
-  simCAS: ../outputs/baseline/liu2023/full/simCAS/data.h5ad
-  PeakVI: ../outputs/baseline/liu2023/full/PeakVI/data.h5ad
-  DiTSim: ../outputs/baseline/liu2023/full/DiTSim/data.h5ad
-region_pairs_csv: ../outputs/preprocessing/liu2023/full/region_pairs.csv
-output_dir: ../outputs/evaluate/liu2023/full
-a1_regions_csv: A1/marker_regions_liu2023.csv
+  simscDNAm: ../outputs/liu2023-natural-release/baselines/simscDNAm/data.h5ad
+  simDNAm: ../outputs/simDNAm/liu2023/natural/simDNAm.h5ad
+  FittedMarginal: ../outputs/liu2023-natural-release/baselines/FittedMarginal/data.h5ad
+  Independent_ZOIB: ../outputs/liu2023-natural-release/baselines/Independent_ZOIB/data.h5ad
+  PCA_GMM: ../outputs/liu2023-natural-release/baselines/PCA_GMM/data.h5ad
+  simATAC: ../outputs/liu2023-natural-release/baselines/simATAC/data.h5ad
+  simCAS: ../outputs/liu2023-natural-release/baselines/simCAS/data.h5ad
+  Standard_VAE: ../outputs/liu2023-natural-release/baselines/Standard_VAE/data.h5ad
+  Standard_Latent_Diffusion: ../outputs/liu2023-natural-release/baselines/Standard_Latent_Diffusion/data.h5ad
+output_dir: ../outputs/evaluate2.0/liu2023/full
+a1_regions_csv: 任务一/A1/marker_regions_liu2023.csv
+a2_excluded_pairs_csv: ../simDNAm/内部固定区域对.csv
 genome_assembly: mm10
-label_key: Subclass
-duplicate_count: 1000
-seed: 42
-evaluation_cells: null
-a3_top_regions: 50000
-pca_components: 50
-milisi_neighbors: 30
-umap_seed: 2022
 read_in_memory: false
-spearman_top_regions: 2000

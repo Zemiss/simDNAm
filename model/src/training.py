@@ -8,7 +8,7 @@ from sklearn.neighbors import NearestNeighbors
 from torch.utils.data import DataLoader
 from data.training import FullMethylationDataset
 from model.src.model import LatentDiffusionVAE, latent_diffusion_vae_loss, sample_latent_ddim
-from evaluate.A3.metrics import milisi
+from evaluate.任务一.A3.metrics import milisi
 
 
 from model.src.postprocessing import write_json
@@ -168,7 +168,7 @@ def train_candidate(matrix, retained_rows, medians, labels, class_names,
                 mu, logvar = model.encode(batch)
                 noise = torch.randn(mu.shape, device=device, generator=generator)
                 z = model.reparameterize(mu, logvar, noise)
-                reconstruction = model.decode(z)
+                reconstruction = model.decode_heads(z)
                 z0 = model.normalize_latent(z)
                 if stage == "vae_pretrain":
                     prediction = target = torch.zeros_like(z0)
@@ -200,6 +200,8 @@ def train_candidate(matrix, retained_rows, medians, labels, class_names,
         # 只读取内部训练子集；验证细胞不参与填补、中心化或评估特征选择。
         center = np.empty(matrix.shape[1], dtype=np.float32)
         variance = np.empty_like(center)
+        one_rate = np.empty_like(center)
+        conditional_mean = np.empty_like(center)
         for start in range(0, matrix.shape[1], FEATURE_BLOCK):
             stop = min(start + FEATURE_BLOCK, matrix.shape[1])
             values = np.asarray(matrix[np.ix_(rows, np.arange(start, stop))], dtype=np.float32)
@@ -207,10 +209,15 @@ def train_candidate(matrix, retained_rows, medians, labels, class_names,
             count = mask.sum(0)
             values = np.where(mask, values, 0.0)
             mean = values.sum(0, dtype=np.float64) / np.maximum(count, 1)
+            ones = (values == 1).sum(0)
+            other_count = count - ones
+            other_sum = values.sum(0, dtype=np.float64) - ones
+            one_rate[start:stop] = np.where(count, ones / np.maximum(count, 1), .5)
+            conditional_mean[start:stop] = np.where(other_count, other_sum / np.maximum(other_count, 1), .5)
             center[start:stop] = np.where(count, mean, medians[start:stop])
             variance[start:stop] = np.maximum(np.square(values, dtype=np.float64).sum(0) / np.maximum(count, 1) - mean ** 2, 0)
         features = np.sort(np.argsort(variance)[-min(SELECTION_FEATURES, len(variance)):])
-        return center, features
+        return center, features, one_rate, conditional_mean
 
 
     @torch.no_grad()
@@ -293,7 +300,8 @@ def train_candidate(matrix, retained_rows, medians, labels, class_names,
             for start in range(0, len(classes), 64):
                 condition = torch.as_tensor(classes[start:start + 64], device=device)
                 latent = sample_latent_ddim(model, condition, DDIM_SAMPLING_STEPS, SEED + 30_000 + start)
-                pieces.append(model.decode(latent)[:, output_features].cpu().numpy())
+                generator = torch.Generator(device=device).manual_seed(SEED + 40_000 + start)
+                pieces.append(model.decode(latent, generator=generator)[:, output_features].cpu().numpy())
             return np.concatenate(pieces)
 
         scoring_features = np.asarray(selection_reference["selected"])
@@ -363,11 +371,12 @@ def train_candidate(matrix, retained_rows, medians, labels, class_names,
         train_loader, validation_loader = _make_loaders(matrix, retained_rows, medians, labels, train_positions, validation_positions)
         model = LatentDiffusionVAE(matrix.shape[1], len(class_names), LATENT_DIM, CONDITION_DIM,
                                   HIDDEN_DIM, DROPOUT_RATE, DIFFUSION_TIMESTEPS, DENOISER_BLOCKS).to(device)
-        center, features = fit_model_statistics(matrix, retained_rows[train_positions], medians)
+        center, features, one_rate, conditional_mean = fit_model_statistics(matrix, retained_rows[train_positions], medians)
         model.input_center.copy_(torch.as_tensor(center, device=device))
         # 用训练集均值初始化输出截距；细胞残差仍必须由潜变量学习。
         with torch.no_grad():
-            model.decoder[-2].bias.copy_(torch.logit(model.input_center.clamp(1e-4, 1 - 1e-4)))
+            model.one_head.bias.copy_(torch.as_tensor(one_rate, device=device).logit(eps=1e-4))
+            model.not_one_head.bias.copy_(torch.as_tensor(conditional_mean, device=device).logit(eps=1e-4))
         vae_parameters = [p for name, p in model.named_parameters() if not name.startswith("denoiser.")]
         history = []
         selection_history = []
@@ -481,6 +490,7 @@ def train_candidate(matrix, retained_rows, medians, labels, class_names,
         model_path = candidate_dir / "model.pt"
         checkpoint = {
             "state_dict": best_state, "input_dim": int(matrix.shape[1]), "latent_dim": LATENT_DIM,
+            "dual_output": True,
             "condition_dim": CONDITION_DIM, "hidden_dim": HIDDEN_DIM, "dropout_rate": DROPOUT_RATE,
             "denoiser_blocks": DENOISER_BLOCKS, "diffusion_timesteps": DIFFUSION_TIMESTEPS,
             "sampling_steps": DDIM_SAMPLING_STEPS, "diffusion_schedule": DIFFUSION_SCHEDULE,

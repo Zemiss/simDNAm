@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 
 def cosine_beta_schedule(timesteps: int, offset: float = 0.008) -> torch.Tensor:
@@ -116,10 +117,13 @@ class LatentDiffusionVAE(nn.Module):
         dropout_rate: float = 0.1,
         diffusion_timesteps: int = 1_000,
         denoiser_blocks: int = 3,
+        *,
+        dual_output: bool = True,
     ):
         super().__init__()
         self.latent_dim = latent_dim
         self.diffusion_timesteps = diffusion_timesteps
+        self.dual_output = dual_output
         self.register_buffer("input_center", torch.zeros(input_dim))
         self.register_buffer("latent_center", torch.zeros(latent_dim))
         self.register_buffer("latent_scale", torch.ones(latent_dim))
@@ -142,9 +146,12 @@ class LatentDiffusionVAE(nn.Module):
             nn.Linear(hidden_dim, hidden_dim),
             nn.LayerNorm(hidden_dim),
             nn.LeakyReLU(),
-            nn.Linear(hidden_dim, input_dim),
-            nn.Sigmoid(),
         )
+        if dual_output:
+            self.one_head = nn.Linear(hidden_dim, input_dim)
+            self.not_one_head = nn.Linear(hidden_dim, input_dim)
+        else:
+            self.decoder.extend((nn.Linear(hidden_dim, input_dim), nn.Sigmoid()))
         self.denoiser = LatentDenoiser(
             latent_dim,
             n_classes,
@@ -173,8 +180,20 @@ class LatentDiffusionVAE(nn.Module):
             noise = torch.randn_like(mu)
         return mu + noise * torch.exp(0.5 * logvar)
 
-    def decode(self, z: torch.Tensor) -> torch.Tensor:
-        return self.decoder(z)
+    def decode_heads(self, z: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        hidden = self.decoder(z)
+        not_one = self.not_one_head(hidden).sigmoid()
+        return self.one_head(hidden), not_one.clamp_max(1 - torch.finfo(not_one.dtype).eps)
+
+    def decode(self, z: torch.Tensor, *, generator=None) -> torch.Tensor:
+        if not self.dual_output:
+            return self.decoder(z)
+        one_logits, not_one = self.decode_heads(z)
+        probability = one_logits.sigmoid()
+        if generator is None:
+            return not_one.lerp(torch.ones_like(not_one), probability)
+        is_one = torch.bernoulli(probability, generator=generator).bool()
+        return torch.where(is_one, 1., not_one)
 
     def add_noise(
         self,
@@ -211,7 +230,7 @@ class LatentDiffusionVAE(nn.Module):
 
 
 def latent_diffusion_vae_loss(
-    reconstruction: torch.Tensor,
+    reconstruction: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
     target: torch.Tensor,
     observed: torch.Tensor,
     mu: torch.Tensor,
@@ -224,10 +243,17 @@ def latent_diffusion_vae_loss(
     observed_count = observed.sum()
     if observed_count.item() == 0:
         raise ValueError("VAE 批次没有甲基化观测")
-    reconstruction_loss = (
-        (reconstruction - target).square().masked_select(observed).sum()
-        / observed_count
-    )
+    if isinstance(reconstruction, tuple):
+        one_logits, not_one = reconstruction
+        is_one = target == 1
+        one_loss = F.binary_cross_entropy_with_logits(one_logits, is_one.to(one_logits.dtype), reduction="none")
+        other = observed & ~is_one
+        other_error = (not_one.masked_select(other) - target.masked_select(other)).square()
+        reconstruction_loss = one_loss.masked_select(observed).sum() / observed_count
+        reconstruction_loss = reconstruction_loss + other_error.sum() / other.sum().clamp_min(1)
+    else:
+        error = reconstruction.masked_select(observed) - target.masked_select(observed)
+        reconstruction_loss = error.square().sum() / observed_count
     kl_loss = -0.5 * (
         1.0 + logvar - mu.square() - logvar.exp()
     ).sum(dim=1).mean()
@@ -263,7 +289,8 @@ def load_cvae_model(path, device):
     model = LatentDiffusionVAE(checkpoint["input_dim"], len(checkpoint["class_names"]),
                               checkpoint["latent_dim"], checkpoint["condition_dim"],
                               checkpoint["hidden_dim"], checkpoint["dropout_rate"],
-                              checkpoint["diffusion_timesteps"], checkpoint["denoiser_blocks"]).to(device)
+                              checkpoint["diffusion_timesteps"], checkpoint["denoiser_blocks"],
+                              dual_output=checkpoint.get("dual_output", False)).to(device)
     model.load_state_dict(checkpoint["state_dict"])
     model.eval()
     return model, checkpoint

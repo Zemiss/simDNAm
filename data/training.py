@@ -1,9 +1,8 @@
-"""完整扩维训练输入；训练输入的缺失填补与内部验证划分。"""
+"""训练数据读取、缺失填补与内部验证划分。"""
 from __future__ import annotations
 from pathlib import Path
 import hashlib
 import os
-import re
 import uuid
 import warnings
 import anndata as ad
@@ -13,6 +12,8 @@ import pandas as pd
 import scipy.sparse as sp
 import torch
 from torch.utils.data import Dataset
+
+from data.evaluation import dense_block, natural_region_count
 
 
 def _close_backed(adata: ad.AnnData) -> None:
@@ -331,87 +332,13 @@ class FullMethylationDataset(Dataset):
         )
 
 
-# 复制对应关系口径与 evaluate/preprocessing.py 一致。
-def dense_block(item, rows, columns):
-    """支持原始、稀疏及只读 backed H5AD；保留 NaN 和原始数值。"""
-    rows = np.arange(item.n_obs)[rows]
-    columns = np.arange(item.n_vars)[columns]
-    if not len(rows) or not len(columns):
-        return np.empty((len(rows), len(columns)), dtype=np.float64)
-    if not item.isbacked:
-        matrix = item.X[np.ix_(rows, columns)]
-        return np.asarray(matrix.toarray() if hasattr(matrix, "toarray") else matrix, dtype=np.float64)
-    # HDF5 只使用一个非连续轴；按行分块，避免一次读取全数据。
-    result = np.empty((len(rows), len(columns)), dtype=np.float64)
-    start, stop = int(columns.min()), int(columns.max()) + 1
-    for offset in range(0, len(rows), 32):
-        selected = rows[offset:offset + 32]
-        matrix = item[selected, start:stop].X
-        matrix = matrix.toarray() if hasattr(matrix, "toarray") else matrix
-        result[offset:offset + len(selected)] = np.asarray(matrix)[:, columns - start]
-    return result
-
-
-def region_pairs(real, duplicate_count=1000, pair_path=None):
-    """验证原区间到末尾复制区间的映射；不凭随机种子猜测对应关系。"""
-    natural_count = real.n_vars - duplicate_count
-    if duplicate_count <= 0 or natural_count < duplicate_count or not real.var_names.is_unique:
-        raise ValueError("区域名称必须唯一，原始区域数必须不少于复制区域数")
-    original_names = real.var_names[:natural_count]
-    copied_names = real.var_names[natural_count:]
-    if pair_path is None:
-        indices = []
-        for name in copied_names:
-            match = re.fullmatch(r"(.+)__duplicate_\d+", str(name))
-            if match is None or match.group(1) not in original_names:
-                raise ValueError("无法从复制区间名称确定来源，请提供 region_pairs.csv")
-            indices.append(original_names.get_loc(match.group(1)))
-        pairs = pd.DataFrame({"原region索引": indices,
-                              "复制region索引": np.arange(natural_count, real.n_vars)})
-    else:
-        pairs = pd.read_csv(Path(pair_path)).rename(columns={
-            "original_index": "原region索引", "duplicate_index": "复制region索引",
-            "original_region": "原region", "duplicate_region": "复制region",
-        })
-    required = ["原region索引", "复制region索引"]
-    if not set(required).issubset(pairs.columns) or len(pairs) != duplicate_count:
-        raise ValueError(f"复制对应表必须包含原region索引、复制region索引，共 {duplicate_count} 行")
-    pairs = pairs.copy()
-    for column in required:
-        values = pd.to_numeric(pairs[column], errors="coerce").to_numpy(dtype=float)
-        if not np.all(np.isfinite(values)) or not np.all(values == np.floor(values)):
-            raise ValueError("复制对应表的区域索引必须为从 0 开始的整数")
-        pairs[column] = values.astype(np.int64)
-    pairs = pairs.sort_values("复制region索引").reset_index(drop=True)
-    if not np.array_equal(pairs["复制region索引"], np.arange(natural_count, real.n_vars)):
-        raise ValueError(f"复制对应表必须恰好覆盖最后 {duplicate_count} 个区间")
-    indices = pairs["原region索引"].to_numpy()
-    if np.any(indices < 0) or np.any(indices >= natural_count) or len(np.unique(indices)) != duplicate_count:
-        raise ValueError("复制来源必须是互不重复的原始区间索引")
-    for column, expected in [("原region", original_names[indices]), ("复制region", copied_names)]:
-        if column in pairs and not np.array_equal(pairs[column].astype(str), expected.astype(str)):
-            raise ValueError(f"复制对应表的 {column} 名称与实际区域轴不一致")
-        pairs[column] = expected.to_numpy(dtype=str)
-    return pairs[["原region索引", "复制region索引", "原region", "复制region"]]
-
-
-def validate_real_duplicates(real, pairs):
-    """真实数据的复制值及缺失位置必须与来源相同；合成复制列不做此限制。"""
-    for start in range(0, real.n_obs, 64):
-        rows = np.arange(start, min(start + 64, real.n_obs))
-        left = dense_block(real, rows, pairs["原region索引"].to_numpy())
-        right = dense_block(real, rows, pairs["复制region索引"].to_numpy())
-        if not np.array_equal(left, right, equal_nan=True):
-            raise ValueError("真实数据的最后复制区间与来源值或缺失位置不一致")
-
-
-def load_training_input(path, work_dir, pair_path=None, row_block=16):
-    """输入已扩维的训练 H5AD；不再划分外层留出集，不重新复制列。"""
+def load_training_input(path, work_dir, row_block=16):
+    """读取天然区域轴的训练 H5AD。"""
     path, work_dir = Path(path), Path(work_dir)
     item = ad.read_h5ad(path, backed="r")
     try:
-        pairs = region_pairs(item, pair_path=pair_path)
-        validate_real_duplicates(item, pairs)
+        if natural_region_count(item.var_names) != item.n_vars:
+            raise ValueError("请使用只含天然区域的训练 H5AD")
         input_obs = item.obs.copy()
     finally:
         _close_backed(item)
@@ -425,17 +352,17 @@ def load_training_input(path, work_dir, pair_path=None, row_block=16):
         metadata["source_dataset"] = input_obs["source_dataset"].astype(str).to_numpy()
     metadata.to_csv(work_dir / "input_cell_audit.csv", index=False)
     return {"matrix": matrix, "cell_metadata": metadata, "retained_rows": retained,
-            "feature_names": names, "feature_var": var, "region_pairs": pairs,
+            "feature_names": names, "feature_var": var,
             "source_table": source_table, "missing_fraction": missing_fraction}
 
 
 def load_target_labels(path, feature_names, class_names):
-    """留出数据仅提供真实 Subclass 配额，允许原始轴或同一扩维轴。"""
+    """留出数据仅提供同一地区轴上的真实 Subclass 配额。"""
     item = ad.read_h5ad(path, backed="r")
     try:
         axis = item.var_names.astype(str).to_numpy()
-        if not (np.array_equal(axis, feature_names) or np.array_equal(axis, feature_names[:-1000])):
-            raise ValueError("留出数据的特征轴必须与训练数据的原始轴或扩维轴一致")
+        if not np.array_equal(axis, feature_names) or natural_region_count(axis) != len(axis):
+            raise ValueError("留出数据的天然区域轴必须与训练数据一致")
         if "Subclass" not in item.obs or item.obs["Subclass"].isna().any() or item.n_obs == 0:
             raise ValueError("留出数据缺少有效的 Subclass 标签")
         labels = item.obs["Subclass"].astype(str).to_numpy(dtype=str)

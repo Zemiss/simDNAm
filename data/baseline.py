@@ -7,6 +7,9 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
+from filelock import FileLock
+
+from data.evaluation import natural_region_count
 
 
 def close_backed(item):
@@ -29,19 +32,10 @@ def hash_text(values):
 def read_training(path):
     item = ad.read_h5ad(path, backed="r")
     try:
-        names = item.var_names.astype(str).to_numpy()
-        original_count = item.n_vars - 1000
-        if original_count < 1000 or not item.var_names.is_unique or not item.obs_names.is_unique:
-            raise ValueError("训练输入必须包含原始区间及末尾 1000 个唯一的复制区间，细胞 ID 必须唯一")
-        originals = pd.Index(names[:original_count])
-        copied_names = names[original_count:]
-        suffixes = [f"__duplicate_{i:04d}" for i in range(1000)]
-        if not all(name.endswith(suffix) for name, suffix in zip(copied_names, suffixes)):
-            raise ValueError("最后 1000 列缺少顺序正确的复制区间名称")
-        source_names = [name[:-len(suffix)] for name, suffix in zip(copied_names, suffixes)]
-        indices = originals.get_indexer(source_names)
-        if (indices < 0).any() or len(np.unique(indices)) != 1000:
-            raise ValueError("复制区间无法唯一对应到原始区间")
+        if not item.n_vars or not item.var_names.is_unique or not item.obs_names.is_unique:
+            raise ValueError("训练输入的区域轴必须非空，区域和细胞 ID 必须唯一")
+        if natural_region_count(item.var_names) != item.n_vars:
+            raise ValueError("请使用只含天然区域的训练 H5AD")
         labels = item.obs.get("Subclass")
         if labels is None or labels.isna().any() or labels.astype(str).str.strip().eq("").any():
             raise ValueError("训练输入缺少有效的 Subclass")
@@ -52,13 +46,8 @@ def read_training(path):
                 raise ValueError("真实训练数据必须是 [0, 1] 内的比例或 NaN")
             if np.any(np.isfinite(block).sum(axis=1) == 0):
                 raise ValueError("训练输入存在全缺失细胞")
-            if not np.array_equal(block[:, indices], block[:, original_count:], equal_nan=True):
-                raise ValueError("训练数据的复制区间数值或缺失位置与原始区间不一致")
             matrix[start:start + len(block)] = block
-        pairs = pd.DataFrame({"原region索引": indices,
-            "复制region索引": np.arange(original_count, item.n_vars),
-            "原region": source_names, "复制region": copied_names})
-        return matrix, item.obs.copy(), item.var.copy(), pairs
+        return matrix, item.obs.copy(), item.var.copy()
     finally:
         close_backed(item)
 
@@ -106,6 +95,8 @@ def prepare_imputed_training(training_path, target_path, cache_dir):
     try:
         if not training_header.var_names.equals(target.var_names):
             raise ValueError("训练与目标区域轴不一致")
+        if natural_region_count(training_header.var_names) != training_header.n_vars:
+            raise ValueError("请使用只含天然区域的训练与目标数据")
         if len(training_header.obs_names.intersection(target.obs_names)):
             raise ValueError("训练与目标细胞 ID 重叠")
         target_obs = target.obs.copy()
@@ -119,13 +110,20 @@ def prepare_imputed_training(training_path, target_path, cache_dir):
         close_backed(target)
     cache_dir.mkdir(parents=True, exist_ok=True)
     output_path, report_path = cache_dir / "TrainingImputed.h5ad", cache_dir / "imputation.json"
-    if report_path.exists():
+    medians_path = cache_dir / "training_medians.npy"
+
+    def published_report():
+        if not report_path.is_file():
+            return None
         report = json.loads(report_path.read_text(encoding="utf-8"))
         if report["来源"] != identity:
             raise ValueError("填补缓存的输入来源已变化，拒绝复用")
-        if output_path.is_file():
-            return output_path, target_obs, report
-    matrix, obs, var, pairs = read_training(training_path)
+        return report if output_path.is_file() and medians_path.is_file() else None
+
+    cached = published_report()
+    if cached is not None:
+        return output_path, target_obs, cached
+    matrix, obs, var = read_training(training_path)
     medians = np.full(matrix.shape[1], np.nan, dtype=np.float32)
     missing_count = 0
     for start in range(0, matrix.shape[1], 1024):
@@ -141,21 +139,24 @@ def prepare_imputed_training(training_path, target_path, cache_dir):
     for start in range(0, matrix.shape[1], 1024):
         block = matrix[:, start:start + 1024]
         np.copyto(block, medians[start:start + block.shape[1]][None, :], where=~np.isfinite(block))
-    if not np.array_equal(matrix[:, pairs["原region索引"]], matrix[:, pairs["复制region索引"]]):
-        raise AssertionError("填补后真实复制列不一致")
     publication_id = uuid.uuid4().hex
     partial = cache_dir / f".TrainingImputed.{publication_id}.h5ad.partial"
-    ad.AnnData(matrix, obs=obs, var=var).write_h5ad(partial, compression="gzip", compression_opts=1)
-    partial.replace(output_path)
     partial_medians = cache_dir / f".training_medians.{publication_id}.npy"
-    np.save(partial_medians, medians)
-    partial_medians.replace(cache_dir / "training_medians.npy")
+    partial_report = cache_dir / f".imputation.{publication_id}.json.partial"
     report = {"来源": identity, "状态": "完成", "训练细胞数": matrix.shape[0], "区域数": matrix.shape[1],
               "填补元素数": missing_count, "全缺失列数": int((~available).sum()),
               "全缺失列填充值": fallback, "训练细胞ID哈希": hash_text(obs.index), "区域轴哈希": hash_text(var.index)}
-    partial_report = cache_dir / f".imputation.{publication_id}.json.partial"
-    partial_report.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    partial_report.replace(report_path)
+    # 同一路径只发布一次。发布报告落盘后，其他运行直接复用整套文件。
+    with FileLock(str(cache_dir / ".imputation.lock")):
+        cached = published_report()
+        if cached is not None:
+            return output_path, target_obs, cached
+        ad.AnnData(matrix, obs=obs, var=var).write_h5ad(partial, compression="gzip", compression_opts=1)
+        np.save(partial_medians, medians)
+        partial_report.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        partial.replace(output_path)
+        partial_medians.replace(medians_path)
+        partial_report.replace(report_path)
     return output_path, target_obs, report
 
 

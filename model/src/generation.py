@@ -60,7 +60,8 @@ def write_synthetic_h5ad(
                 latent = sample_latent_ddim(
                     model, condition, sampling_steps, seed + start
                 )
-                values = model.decode(latent).cpu().numpy().astype(np.float32)
+                generator = torch.Generator(device=device).manual_seed(seed + 10_000 + start)
+                values = model.decode(latent, generator=generator).cpu().numpy().astype(np.float32)
                 dataset[start:stop] = values
     partial.replace(output_path)
 

@@ -1,0 +1,169 @@
+{
+  "状态": "完成",
+  "标签字段": "Subclass",
+  "方法": [
+    "simscDNAm",
+    "simDNAm",
+    "FittedMarginal",
+    "Independent_ZOIB",
+    "PCA_GMM",
+    "simATAC",
+    "simCAS",
+    "Standard_VAE",
+    "Standard_Latent_Diffusion"
+  ],
+  "参照模式": "独立训练真实参照",
+  "配置": {
+    "reference_h5ad": "/home/sccasimp/data/xb/outputs/simscDNAm/min10/preprocessing/liu2023/full/TrainingReal.h5ad",
+    "region_pairs_csv": null,
+    "label_key": "Subclass",
+    "seed": 42,
+    "evaluation_cells": null,
+    "a3_top_regions": 50000,
+    "pca_components": 50,
+    "milisi_neighbors": 30,
+    "umap_seed": 2022,
+    "spearman_top_regions": 2000,
+    "a1_regions_csv": "../evaluate/A1/marker_regions_liu2023.csv",
+    "genome_assembly": "mm10",
+    "read_in_memory": true,
+    "densify_sparse": true,
+    "real_h5ad": "/home/sccasimp/data/xb/outputs/simscDNAm/min10/preprocessing/liu2023/full/HeldoutReal.h5ad",
+    "synthetic_h5ad": {
+      "simscDNAm": "/home/sccasimp/data/xb/outputs/simscDNAm/min10/model/liu2023/full/simscDNAm/data.h5ad",
+      "simDNAm": "/home/sccasimp/data/xb/outputs/simscDNAm/simDNAm/liu2023/full/simDNAm.h5ad",
+      "FittedMarginal": "/home/sccasimp/data/xb/outputs/simscDNAm/min10/baseline/liu2023/full/FittedMarginal/data.h5ad",
+      "Independent_ZOIB": "/home/sccasimp/data/xb/outputs/simscDNAm/benchmark-collection/liu2023/full/Independent_ZOIB/data.h5ad",
+      "PCA_GMM": "/home/sccasimp/data/xb/outputs/simscDNAm/benchmark-collection/liu2023/full/PCA_GMM/data.h5ad",
+      "simATAC": "/home/sccasimp/data/xb/outputs/simscDNAm/min10/baseline/liu2023/full/simATAC/data.h5ad",
+      "simCAS": "/home/sccasimp/data/xb/outputs/simscDNAm/min10/baseline/liu2023/full/simCAS/data.h5ad",
+      "Standard_VAE": "/home/sccasimp/data/xb/outputs/simscDNAm/benchmark-collection/liu2023/full/Standard_VAE/data.h5ad",
+      "Standard_Latent_Diffusion": "/home/sccasimp/data/xb/outputs/simscDNAm/benchmark-collection/liu2023/full/Standard_Latent_Diffusion/data.h5ad"
+    },
+    "output_dir": "/home/sccasimp/data/xb/outputs/simscDNAm/evaluate2.0/liu2023/full/runs/Liu2023-downstream-three-20261129T015638Z-54daf2/results",
+    "a2_excluded_pairs_csv": "../simDNAm/内部固定区域对.csv"
+  },
+  "配置路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/evaluate2.0/liu2023/full/runs/Liu2023-downstream-three-20261129T015638Z-54daf2/source/evaluate/config.server.yaml",
+  "输入文件": [
+    {
+      "路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/benchmark-collection/liu2023/full/Independent_ZOIB/data.h5ad",
+      "字节数": 690812042,
+      "修改时间纳秒": 1795760022918017388
+    },
+    {
+      "路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/benchmark-collection/liu2023/full/PCA_GMM/data.h5ad",
+      "字节数": 1252269074,
+      "修改时间纳秒": 1795760293117624146
+    },
+    {
+      "路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/benchmark-collection/liu2023/full/Standard_Latent_Diffusion/data.h5ad",
+      "字节数": 1269627592,
+      "修改时间纳秒": 1795760519292976654
+    },
+    {
+      "路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/benchmark-collection/liu2023/full/Standard_VAE/data.h5ad",
+      "字节数": 1019842871,
+      "修改时间纳秒": 1795760512192851713
+    },
+    {
+      "路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/min10/baseline/liu2023/full/FittedMarginal/data.h5ad",
+      "字节数": 633001282,
+      "修改时间纳秒": 1795015838854974107
+    },
+    {
+      "路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/min10/baseline/liu2023/full/simATAC/data.h5ad",
+      "字节数": 180967609,
+      "修改时间纳秒": 1795017248038313929
+    },
+    {
+      "路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/min10/baseline/liu2023/full/simCAS/data.h5ad",
+      "字节数": 348347596,
+      "修改时间纳秒": 1795017388624660800
+    },
+    {
+      "路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/min10/model/liu2023/full/simscDNAm/data.h5ad",
+      "字节数": 444048104,
+      "修改时间纳秒": 1795017526435064091
+    },
+    {
+      "路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/min10/preprocessing/liu2023/full/HeldoutReal.h5ad",
+      "字节数": 292941060,
+      "修改时间纳秒": 1795015663826303414
+    },
+    {
+      "路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/min10/preprocessing/liu2023/full/TrainingReal.h5ad",
+      "字节数": 1131070637,
+      "修改时间纳秒": 1795015629055418277
+    },
+    {
+      "路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/simDNAm/liu2023/full/simDNAm.h5ad",
+      "字节数": 719346919,
+      "修改时间纳秒": 1795850445396344775
+    }
+  ],
+  "Python解释器": "/work/cabins/sccasimp/anaconda3/envs/simscDNAm/bin/python",
+  "依赖版本": {
+    "numpy": "1.26.4",
+    "pandas": "2.2.2",
+    "scipy": "1.13.0",
+    "anndata": "0.10.7",
+    "scikit-learn": "1.3.2",
+    "umap-learn": "0.5.6"
+  },
+  "评估细胞数": 1169,
+  "真实参照细胞数": 4675,
+  "原始区间数": 272544,
+  "总区间数": 273544,
+  "最后复制区间数": 1000,
+  "指标使用天然区域": true,
+  "聚类": {
+    "算法": "PCA → 加权近邻图 → Leiden（modularity，分辨率 1.0）",
+    "PCA维数": 50,
+    "近邻数": 30,
+    "重复": 3,
+    "igraph版本": "1.0.0"
+  },
+  "差异甲基化": {
+    "算法": "标准化注入 + 固定窗口 Welch + BH（q ≤ 0.05）",
+    "效应大小": [
+      0.0,
+      0.3,
+      0.6,
+      1.0
+    ],
+    "重复": 5,
+    "每组每区域最少观测": 10,
+    "逐亚类细胞数": {
+      "L2/3 IT CTX Glut": 254,
+      "L6 CT CTX Glut": 216,
+      "L4/5 IT CTX Glut": 196
+    },
+    "汇总": "非零效应等权平均"
+  },
+  "细胞类型识别": {
+    "算法": "真实训练 PCA + 距离加权 kNN",
+    "PCA维数": 50,
+    "近邻数": 30
+  },
+  "输入文件大小及修改时间未变": true,
+  "输出目录": "/data/cabins/sccasimp/xb/outputs/simscDNAm/evaluate2.0/liu2023/full/runs/Liu2023-downstream-three-20261129T015638Z-54daf2/results/downstream",
+  "输出文件": [
+    "annotation_predictions.csv",
+    "annotation_summary.csv",
+    "clustering_assignments.csv",
+    "clustering_regions.csv",
+    "clustering_repeats.csv",
+    "clustering_summary.csv",
+    "dmr_regions.csv",
+    "dmr_repeats.csv",
+    "dmr_summary.csv",
+    "dmr_truth.csv",
+    "figures/downstream_scores.pdf",
+    "figures/downstream_scores.png",
+    "input_diagnostics.csv",
+    "region_pairs.csv",
+    "run_summary.json",
+    "selected_cells.csv",
+    "summary.csv"
+  ]
+}
