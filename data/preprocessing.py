@@ -46,7 +46,10 @@ def filter_training_subclasses(training_path, heldout_path, output_dir, min_cell
 
 def write_real(path, matrix, rows, metadata, var, row_block=16):
     """分块导出真实训练或留出数据，保留区域轴、零值和 NaN。"""
-    obs = metadata.loc[rows, ['cell_id', 'Subclass', 'source_dataset']].copy().set_index('cell_id')
+    columns = ['cell_id', 'Subclass', 'source_dataset']
+    if 'holdout_group' in metadata:
+        columns.append('holdout_group')
+    obs = metadata.loc[rows, columns].copy().set_index('cell_id')
     if obs.empty or not obs.index.is_unique or not var.index.is_unique:
         raise ValueError('细胞和区域 ID 必须唯一，划分后的数据不能为空')
     path = Path(path)
@@ -68,12 +71,43 @@ def write_real(path, matrix, rows, metadata, var, row_block=16):
             partial.unlink()
 
 
-def prepare_dataset(paths, output_dir, seed=42, test_fraction=0.2):
-    """按源数据集和 Subclass 分层划分，两个真实集合共用原始区域轴。"""
+def group_holdout(metadata, retained, group_names):
+    eligible = metadata.loc[retained]
+    groups = eligible['holdout_group']
+    if groups.isna().any() or groups.eq('').any():
+        raise ValueError('质控后的细胞缺少整组留出编号')
+    if missing := sorted(set(group_names) - set(groups)):
+        raise ValueError(f'质控后找不到指定的留出组：{missing}')
+    train = eligible.loc[~groups.isin(group_names)]
+    test = eligible.loc[groups.isin(group_names)]
+    counts = train['Subclass'].value_counts()
+    supported = counts[counts >= 10].index
+    train_rows = train.index[train['Subclass'].isin(supported)].to_numpy()
+    test_rows = test.index[test['Subclass'].isin(supported)].to_numpy()
+    if not len(train_rows) or not len(test_rows):
+        raise ValueError('按训练亚类频数过滤后，整组留出的训练集或留出集为空')
+    return train_rows, test_rows, {
+        '划分': '整组留出',
+        '留出组': sorted(group_names),
+        '训练组': sorted(set(metadata.loc[train_rows, 'holdout_group'])),
+        '每亚类最少训练细胞数': 10,
+        '训练过滤细胞数': len(train) - len(train_rows),
+        '留出过滤细胞数': len(test) - len(test_rows),
+        '排除的留出亚类及细胞数': test.loc[~test['Subclass'].isin(supported), 'Subclass'].value_counts().to_dict(),
+    }
+
+
+def prepare_dataset(paths, output_dir, seed=42, test_fraction=0.2, *, holdout_key=None, holdout_groups=None):
+    """按细胞分层或整组留出划分，两个真实集合共用原始区域轴。"""
     paths = [Path(path).resolve() for path in paths]
     output_dir = Path(output_dir).resolve()
     if not paths or not 0 < test_fraction < 1:
         raise ValueError('必须提供原始输入，留出比例必须在 0 与 1 之间')
+    if bool(holdout_key) != bool(holdout_groups):
+        raise ValueError('整组留出须同时指定数据字段和留出组')
+    group_names = {str(group).strip() for group in holdout_groups or ()}
+    if '' in group_names:
+        raise ValueError('留出组编号不能为空')
     if any(path.is_relative_to(output_dir) for path in paths):
         raise ValueError('预处理输出目录不能包含输入文件')
     if output_dir.exists() and any(output_dir.iterdir()):
@@ -88,10 +122,15 @@ def prepare_dataset(paths, output_dir, seed=42, test_fraction=0.2):
     work.mkdir()
     matrix = None
     try:
-        matrix, metadata, retained, missing_fraction = materialize_inputs(paths, work, names)
+        matrix, metadata, retained, missing_fraction = materialize_inputs(paths, work, names, holdout_key=holdout_key)
         if not metadata['cell_id'].is_unique:
             raise ValueError('合并后的细胞 ID 不唯一，请检查输入是否重复')
-        train_rows, heldout_rows = stratified_group_split(metadata, retained, test_fraction, seed)
+        if holdout_key:
+            train_rows, heldout_rows, split = group_holdout(metadata, retained, group_names)
+            split['分组字段'] = holdout_key
+        else:
+            train_rows, heldout_rows = stratified_group_split(metadata, retained, test_fraction, seed)
+            split = {'随机种子': seed, '留出比例': test_fraction}
         for filename, rows in [('TrainingReal.h5ad', train_rows), ('HeldoutReal.h5ad', heldout_rows)]:
             write_real(output_dir / filename, matrix, rows, metadata, var)
         metadata.loc[train_rows].to_csv(output_dir / 'training_cells.csv', index=False)
@@ -100,7 +139,7 @@ def prepare_dataset(paths, output_dir, seed=42, test_fraction=0.2):
             path = Path(record['path'])
             if (path.stat().st_size, path.stat().st_mtime_ns) != (record['size'], record['mtime_ns']):
                 raise RuntimeError(f'预处理期间原始输入发生变化：{path}')
-        report = {'状态': '完成', '随机种子': seed, '留出比例': test_fraction,
+        report = {'状态': '完成', **split,
             '原始细胞数': len(metadata), '质控保留细胞数': len(retained),
             '训练细胞数': len(train_rows), '留出细胞数': len(heldout_rows),
             '天然区域数': len(names), '原始缺失比例': missing_fraction,

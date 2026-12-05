@@ -10,8 +10,8 @@
   "dtype": "float32（禁用 TF32）",
   "pytorch": "2.13.0.dev20260511+cu132",
   "pytorch_cuda": "13.2",
-  "gpu": "NVIDIA RTX A6000",
-  "cuda_visible_devices": "GPU-97f5d718-d392-87f8-4e35-a33ac3bc0486",
+  "gpu": "NVIDIA RTX PRO 5000 72GB Blackwell",
+  "cuda_visible_devices": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
   "paired_regions": [
     1024,
     4096,
@@ -36,19 +36,19 @@
   "covariance_validation": "对所有配对尺寸，用 float64 分块比较 float32 Cholesky 因子重建的 R 与由相同载荷独立计算的双精度低秩相关矩阵。三项误差的阈值均为 1e-6。",
   "covariance_errors_by_regions": {
     "1024": {
-      "max_absolute_correlation_error": 4.0974835413543076e-07,
-      "max_absolute_unit_diagonal_error": 4.0974835435747536e-07,
-      "relative_frobenius_error": 1.6412565269050738e-07
+      "max_absolute_correlation_error": 5.351969851741245e-07,
+      "max_absolute_unit_diagonal_error": 5.351969853961691e-07,
+      "relative_frobenius_error": 1.810598344640796e-07
     },
     "4096": {
-      "max_absolute_correlation_error": 6.260821123760252e-07,
-      "max_absolute_unit_diagonal_error": 6.260821123760252e-07,
-      "relative_frobenius_error": 4.72155469883613e-07
+      "max_absolute_correlation_error": 7.000904731491175e-07,
+      "max_absolute_unit_diagonal_error": 7.000904729270729e-07,
+      "relative_frobenius_error": 4.726600282603903e-07
     },
     "8192": {
-      "max_absolute_correlation_error": 8.348187523488093e-07,
-      "max_absolute_unit_diagonal_error": 8.348187523488093e-07,
-      "relative_frobenius_error": 7.812052347826415e-07
+      "max_absolute_correlation_error": 8.507831282811296e-07,
+      "max_absolute_unit_diagonal_error": 8.50783128059085e-07,
+      "relative_frobenius_error": 5.957742803308334e-07
     }
   }
 }

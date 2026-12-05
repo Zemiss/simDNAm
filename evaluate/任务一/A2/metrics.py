@@ -1,4 +1,4 @@
-"""A2 天然区域关联与快速模式的 RBF-MMD。"""
+"""天然区域关联和 RBF-MMD 指标。"""
 import numpy as np
 from scipy.spatial.distance import cdist, pdist
 from scipy.stats import rankdata

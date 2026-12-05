@@ -25,24 +25,36 @@ def load_config(config_path):
         raise ValueError("请填写 real_h5ad、非空 synthetic_h5ad 方法映射和 output_dir")
     defaults = {"reference_h5ad": None, "label_key": "Subclass",
         "seed": 42, "evaluation_cells": None, "a3_top_regions": 50000,
-        "pca_components": 50, "milisi_neighbors": 30, "umap_seed": 2022, "spearman_top_regions": 2000,
+        "pca_components": 50, "milisi_neighbors": 30, "umap_min_dist": 0.30, "umap_seed": 2022,
+        "spearman_top_regions": 2000,
         "a1_regions_csv": None, "genome_assembly": None, "read_in_memory": False, "densify_sparse": False}
     config = {**defaults, **config}
+    config.setdefault("umap_neighbors", 30)
+    if not isinstance(config.get("a2_match_source", True), bool):
+        raise ValueError("a2_match_source 必须为布尔值")
     if not isinstance(config["read_in_memory"], bool):
         raise ValueError("read_in_memory必须为布尔值")
     if not isinstance(config["densify_sparse"], bool) or (config["densify_sparse"] and not config["read_in_memory"]):
         raise ValueError("densify_sparse 必须为布尔值，启用时需要 read_in_memory")
     if config["label_key"] != "Subclass":
         raise ValueError("本流程统一使用真实类型 Subclass，请将真实标签字段改名为 Subclass")
-    for key in ("a3_top_regions", "pca_components", "milisi_neighbors", "spearman_top_regions"):
+    for key in ("a3_top_regions", "pca_components", "milisi_neighbors", "umap_neighbors", "spearman_top_regions"):
         if not isinstance(config[key], int) or isinstance(config[key], bool) or config[key] < 2:
             raise ValueError(f"{key} 必须为不小于 2 的整数")
+    if type(config["umap_min_dist"]) not in (int, float) or not 0 <= config["umap_min_dist"] <= 1:
+        raise ValueError("umap_min_dist 必须为 0 到 1 之间的数值")
     if config["evaluation_cells"] is not None and (not isinstance(config["evaluation_cells"], int)
             or isinstance(config["evaluation_cells"], bool) or config["evaluation_cells"] < 3):
         raise ValueError("evaluation_cells 必须为 null 或不小于 3 的整数")
     if any(not isinstance(name, str) or not name.strip() or name in {"真实数据", "训练参照", "CVAEKMeansAligned"}
            for name in config["synthetic_h5ad"]):
         raise ValueError("方法名须为非空字符串，且不能使用保留名称或暂不参与的 CVAEKMeansAligned")
+    if "distribution_plot_methods" in config:
+        methods = config["distribution_plot_methods"]
+        if (not isinstance(methods, list) or not methods
+                or any(not isinstance(name, str) or name not in config["synthetic_h5ad"] for name in methods)
+                or len(set(methods)) != len(methods)):
+            raise ValueError("distribution_plot_methods 须为 synthetic_h5ad 中互不重复的方法列表")
     return config
 
 
@@ -62,9 +74,9 @@ def run_evaluation(config_path, experiment, evaluator, *, compact=False, uses_pl
     output = resolve_path(config["output_dir"]) / experiment
     check_output(output)
     all_paths = set(paths.values()) | {reference_path}
-    if (experiment == "A1" or uses_plot_regions) and region_path:
+    if (experiment == "marginal" or uses_plot_regions) and region_path:
         all_paths.add(region_path)
-    if experiment in {"A2", "benchmark/quick", "benchmark/full"} and config.get("a2_excluded_pairs_csv"):
+    if experiment in {"comethylation", "benchmark/quick", "benchmark/full"} and config.get("a2_excluded_pairs_csv"):
         excluded_pairs_path = resolve_path(config["a2_excluded_pairs_csv"])
         config["a2_excluded_pairs_csv"] = str(excluded_pairs_path)
         all_paths.add(excluded_pairs_path)
@@ -117,7 +129,7 @@ def run_evaluation(config_path, experiment, evaluator, *, compact=False, uses_pl
             rows = {name: sample_rows(item, count, config["seed"]) for name, item in datasets.items() if name != "训练参照"}
             rows["训练参照"] = np.arange(datasets["训练参照"].n_obs)
             labels = {name: read_labels(item, rows[name]) for name, item in datasets.items()}
-            if experiment == "A3" and 2 * count <= config["milisi_neighbors"]:
+            if experiment == "cell_mixing" and 2 * count <= config["milisi_neighbors"]:
                 raise ValueError("合并细胞数必须大于 miLISI 近邻数")
             if not compact:
                 pd.concat([pd.DataFrame({"数据集": name, "原行索引": selected,

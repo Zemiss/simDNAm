@@ -1,0 +1,41 @@
+{
+  "缺失编码": "X 中的 NaN，精确 0 视为观测",
+  "细胞数": 1169,
+  "天然窗口数": 272544,
+  "各方法的 Subclass 配额": {
+    "Astro-TE NN": 14,
+    "CLA-EPd-CTX Car3 Glut": 34,
+    "L2/3 IT CTX Glut": 254,
+    "L2/3 IT RSP Glut": 74,
+    "L4 RSP-ACA Glut": 8,
+    "L4/5 IT CTX Glut": 196,
+    "L5 ET CTX Glut": 36,
+    "L5 IT CTX Glut": 53,
+    "L5 NP CTX Glut": 22,
+    "L5/6 IT TPE-ENT Glut": 5,
+    "L6 CT CTX Glut": 216,
+    "L6 IT CTX Glut": 74,
+    "L6b CTX Glut": 16,
+    "Lamp5 Gaba": 15,
+    "Microglia NN": 13,
+    "OPC NN": 7,
+    "Oligo NN": 58,
+    "Peri NN": 4,
+    "Pvalb Gaba": 36,
+    "Sncg Gaba": 5,
+    "Sst Gaba": 22,
+    "Vip Gaba": 7
+  },
+  "输入矩阵": {
+    "真实留出": "/home/sccasimp/data/xb/outputs/simscDNAm/min10-natural/preprocessing/liu2023/full/HeldoutReal.h5ad",
+    "simscDNAm": "/home/sccasimp/data/xb/outputs/simscDNAm/liu2023-natural-release/baselines/simscDNAm/data.h5ad",
+    "simDNAm": "/home/sccasimp/data/xb/outputs/simscDNAm/simDNAm/liu2023/natural/simDNAm.h5ad",
+    "FittedMarginal": "/home/sccasimp/data/xb/outputs/simscDNAm/liu2023-natural-release/baselines/FittedMarginal/data.h5ad",
+    "Independent_ZOIB": "/home/sccasimp/data/xb/outputs/simscDNAm/liu2023-natural-release/baselines/Independent_ZOIB/data.h5ad",
+    "PCA_GMM": "/home/sccasimp/data/xb/outputs/simscDNAm/liu2023-natural-release/baselines/PCA_GMM/data.h5ad",
+    "simATAC": "/home/sccasimp/data/xb/outputs/simscDNAm/liu2023-natural-release/baselines/simATAC/data.h5ad",
+    "simCAS": "/home/sccasimp/data/xb/outputs/simscDNAm/liu2023-natural-release/baselines/simCAS/data.h5ad",
+    "Standard_VAE": "/home/sccasimp/data/xb/outputs/simscDNAm/liu2023-natural-release/baselines/Standard_VAE/data.h5ad",
+    "Standard_Latent_Diffusion": "/home/sccasimp/data/xb/outputs/simscDNAm/liu2023-natural-release/baselines/Standard_Latent_Diffusion/data.h5ad"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "输入目录": "/home/sccasimp/data/xb/outputs/simscDNAm/simDNAm/ablation/liu2023/full/paired-20261128",
+  "生成种子": [
+    42,
+    43,
+    44
+  ],
+  "Leiden种子": [
+    42,
+    43,
+    44
+  ],
+  "真实训练细胞": 4675,
+  "真实留出细胞": 1169,
+  "亚类数": 22,
+  "区域来源": "/home/sccasimp/data/xb/outputs/simscDNAm/evaluate2.0/liu2023/full/runs/Liu2023-downstream-three-20261129T015638Z-54daf2/results/downstream/clustering_regions.csv",
+  "区域数": 10000,
+  "区域文件SHA256": "ae0a78316b927a8b8cd630a18e0aeb7e5e198da6714136ec4de3cffd2859bb93",
+  "聚类": "与图5相同，逐矩阵拟合预处理和50维PCA，再做加权30近邻Leiden，ARI取3个种子均值",
+  "图5真实留出ARI复现": 0.5140243792470915,
+  "真实留出宏F1": "区域选择、填补、缩放和50维PCA只用真实训练集；距离加权30近邻分类器只用合成数据拟合，测试同一真实留出集",
+  "亚类内覆盖率与密度": "共享真实训练集PCA；在同一亚类内以留出真实细胞的第min(5,n-1)个真实近邻确定半径，按亚类等权",
+  "亚类内成对距离误差": "共享真实训练集PCA；每个亚类取合成与留出成对距离中位数比值的绝对对数，再按亚类等权",
+  "差值": "完整模型减去无潜扩散；生成种子均复用同一真实留出集"
+}

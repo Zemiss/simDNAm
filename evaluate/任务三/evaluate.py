@@ -21,7 +21,6 @@ import psutil
 
 from data.evaluation import dense_block, natural_region_count, read_labels, validate_region_axis
 from data.paths import PROJECT, SERVER, check_output, require_environment
-from evaluate.plotting import plot_color, plot_name, plt, save_figure
 from evaluate.runtime import load_config
 from evaluate.任务三.worker import METHODS, NEURAL, NOTEBOOK_MODELS
 
@@ -149,30 +148,6 @@ def write_report(records, output):
     summary.rename(columns={"耗时秒_count": "成功次数"}).reset_index().to_csv(output / "summary.csv", index=False)
 
 
-def plot_results(output):
-    file = output / "summary.csv"
-    if not file.is_file():
-        return
-    summary = pd.read_csv(file)
-    (output / "figures").mkdir(exist_ok=True)
-    fig, axes = plt.subplots(1, 3, figsize=(12, 3.7), layout="constrained")
-    keys = list(summary["规模"].unique())
-    x = np.arange(len(keys))
-    for method, group in summary.groupby("方法", sort=False):
-        group = group.set_index("规模").reindex(keys)
-        for axis, field, label in zip(axes, FIELDS[:3], ["Wall time (s)", "Peak host RSS (MiB)", "Peak GPU memory (MiB)"]):
-            values = group[f"{field}_median"]
-            if values.notna().any():
-                axis.plot(x, values, marker="o", label=plot_name(method), color=plot_color(method))
-            axis.set(xticks=x, xticklabels=[key.replace("_", " ").title() for key in keys], ylabel=label)
-            axis.tick_params(axis="x", labelrotation=15)
-    axes[0].set_yscale("log")
-    handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 1.06), ncol=len(labels),
-               frameon=False, fontsize=9)
-    save_figure(fig, output, "efficiency")
-
-
 def main():
     parser = argparse.ArgumentParser(description="在同一批 Liu2023 分层子集上实测生成效率")
     parser.add_argument("--config", type=Path, default=Path(__file__).resolve().parents[1] /
@@ -270,7 +245,6 @@ def main():
                     write_report(records, output)
                     print(name, repeat, method, result["状态"], round(result["耗时秒"], 2), flush=True)
     write_report(records, output)
-    plot_results(output)
     if any(record["状态"] != "完成" for record in records):
         raise SystemExit("部分方法未完成，详见 runs.csv 及独立日志")
 

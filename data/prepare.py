@@ -18,6 +18,8 @@ def main(argv=None):
     parser.add_argument('--output', type=Path, help='新的预处理输出目录')
     parser.add_argument('--seed', type=int, default=42, help='随机种子')
     parser.add_argument('--test-fraction', type=float, default=.2, help='留出比例')
+    parser.add_argument('--holdout-key', help='原始 obs 中用于整组留出的字段')
+    parser.add_argument('--holdout-group', action='append', help='完整留出的组编号，可重复指定')
     args = parser.parse_args(argv)
     require_environment()
     paths = args.inputs or [DATA_ROOT / 'Liu-2023_nature' / accession / f'{accession}.h5ad'
@@ -25,7 +27,8 @@ def main(argv=None):
     for path in paths:
         path.resolve().relative_to(DATA_ROOT.resolve())
     output = check_output(args.output or OUTPUTS / 'preprocessing-natural' / args.dataset)
-    print(json.dumps(prepare_dataset(paths, output, args.seed, args.test_fraction), ensure_ascii=False, indent=2))
+    print(json.dumps(prepare_dataset(paths, output, args.seed, args.test_fraction,
+        holdout_key=args.holdout_key, holdout_groups=args.holdout_group), ensure_ascii=False, indent=2))
 
 
 if __name__ == '__main__':

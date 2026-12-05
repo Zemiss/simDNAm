@@ -1,0 +1,2 @@
+原region,展示名称,基因组版本,文献来源,文献位置,证据范围,单区域展示,展示细胞类型,展示亚类前缀
+chr13_92020001_92030000,Rasgrf2 DMR window,mm10,https://doi.org/10.1038/s41586-023-06805-y,Figure 3e,10 kb 天然窗口完整覆盖文献报告的 chr13:92027775–92028983 皮层分层 DMR,1,L2/3 IT CTX Glut|L6 CT CTX Glut,IT-L23|CT-L6

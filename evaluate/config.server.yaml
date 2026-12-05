@@ -12,8 +12,12 @@ synthetic_h5ad:
   Standard_VAE: /home/sccasimp/data/xb/outputs/simscDNAm/liu2023-natural-release/baselines/Standard_VAE/data.h5ad
   Standard_Latent_Diffusion: /home/sccasimp/data/xb/outputs/simscDNAm/liu2023-natural-release/baselines/Standard_Latent_Diffusion/data.h5ad
 output_dir: /home/sccasimp/data/xb/outputs/simscDNAm/evaluate2.0/liu2023/full
-a1_regions_csv: 任务一/A1/marker_regions_liu2023.csv
+a1_regions_csv: 任务一/A1/marker_region_rasgrf2.csv
 a2_excluded_pairs_csv: ../simDNAm/内部固定区域对.csv
+# 论文两张分布图中的方法；得分仍覆盖全部输入。
+distribution_plot_methods: [simDNAm, FittedMarginal, Independent_ZOIB, PCA_GMM, simATAC, simCAS, Standard_VAE, Standard_Latent_Diffusion]
 genome_assembly: mm10
+umap_neighbors: 30
+umap_min_dist: 0.3
 read_in_memory: true
 densify_sparse: true

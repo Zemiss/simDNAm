@@ -52,12 +52,13 @@ def source_definitions():
     return definitions, compile(ast.Module(body=[initialization], type_ignores=[]), str(training_path), 'exec')
 
 
-def read_source(path):
+def read_source(path, sizes=SIZES):
     item = ad.read_h5ad(path, backed='r')
     try:
-        if (item.n_vars != SIZES[-1] or not item.var_names.is_unique
-                or natural_region_count(item.var_names) != item.n_vars):
-            raise ValueError('需要包含全部 272,544 个天然区域的训练数据')
+        if not item.var_names.is_unique or natural_region_count(item.var_names) != item.n_vars:
+            raise ValueError('训练数据必须使用唯一的天然区域轴')
+        if max(sizes) > item.n_vars:
+            raise ValueError(f'请求 {max(sizes):,} 个区域，输入只有 {item.n_vars:,} 个天然区域')
         labels = read_labels(item, np.arange(item.n_obs))
         available, validation = internal_subclass_split(np.arange(item.n_obs), labels, 0.1, SEED)
         rows, _ = train_test_split(available, train_size=CELLS, stratify=labels[available], random_state=SEED)
@@ -225,7 +226,10 @@ def main():
     parser.add_argument('--training', type=Path, default=OUTPUTS / 'min10-natural/preprocessing/liu2023/full/TrainingReal.h5ad')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--gpu-id', required=True, help='CUDA_VISIBLE_DEVICES 中唯一可见的 nvidia-smi GPU UUID')
+    parser.add_argument('--sizes', type=int, nargs='+', default=SIZES, help='按升序指定天然区域规模')
     args = parser.parse_args()
+    if min(args.sizes) < 1 or list(args.sizes) != sorted(set(args.sizes)):
+        parser.error('--sizes 必须是严格递增的正整数')
     require_environment()
     output = check_output(args.output)
     output.mkdir(parents=True, exist_ok=True)
@@ -240,17 +244,17 @@ def main():
     gpu = gpu_snapshot(args.gpu_id)
     definitions, init_code = source_definitions()
     start = time.perf_counter()
-    matrix, class_index, classes, var_names, input_metadata = read_source(args.training)
+    matrix, class_index, classes, var_names, input_metadata = read_source(args.training, args.sizes)
     load_seconds = time.perf_counter() - start
     print(f'固定训练矩阵 {matrix.shape}，源读取 {load_seconds:.1f} 秒', flush=True)
     permutation = np.random.default_rng(SEED).permutation(matrix.shape[1])
-    selection = {count: np.sort(permutation[:count]) for count in SIZES}
+    selection = {count: np.sort(permutation[:count]) for count in args.sizes}
     run_rng = np.random.default_rng(SEED + 1)
     condition = []
     protocol = {
         '输入': str(args.training), **input_metadata, '运行环境': sys.prefix,
         'PyTorch版本': str(torch.__version__), 'CUDA版本': torch.version.cuda, '设备': gpu,
-        '区域尺度': list(SIZES), '训练细胞数': CELLS, '重复数': REPEATS, '固定划分与区域随机种子': SEED,
+        '区域尺度': list(args.sizes), '训练细胞数': CELLS, '重复数': REPEATS, '固定划分与区域随机种子': SEED,
         '训练重复随机种子': [SEED + i for i in range(REPEATS)], '区域尺度顺序随机种子': SEED + 1,
         '区域抽取': '对天然区域轴生成固定无放回随机排列，各尺度取前 N 项再恢复原始轴顺序。全轴保留原始顺序。',
         '区域名称SHA256': {count: hashlib.sha256('\n'.join(var_names[columns]).encode()).hexdigest()
@@ -283,7 +287,7 @@ def main():
         writer.writeheader()
         run_order = 0
         for repeat in range(1, REPEATS + 1):
-            for count in map(int, run_rng.permutation(SIZES)):
+            for count in map(int, run_rng.permutation(args.sizes)):
                 run_order += 1
                 seed = SEED + repeat - 1
                 torch.cuda.empty_cache()

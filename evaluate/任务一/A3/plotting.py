@@ -1,26 +1,30 @@
-"""A3 对应实验图。"""
+"""在真实参照 PCA 空间逐方法联合拟合后的 UMAP 展示。"""
 import numpy as np
-from evaluate.plotting import plt, plot_name, plot_color, save_figure
+from matplotlib.lines import Line2D
 
-def plot_joint_umap(coordinates, summary, methods, output, seed):
-    """可直接用本轮正式坐标重绘；图上miLISI来自正式PCA空间得分。"""
-    figure, axes = plt.subplots(1, len(methods), figsize=(4 * len(methods), 4.4), squeeze=False)
-    figure.subplots_adjust(left=0.035, right=0.995, bottom=0.16, top=0.80, wspace=0.15)
+from evaluate.plotting import plt, plot_name, save_figure
+
+
+def plot_joint_umap(coordinates, summary, methods, output):
+    colors = {"真实": "#2F69A1", "合成": "#D97426"}
+    columns = min(4, len(methods))
+    rows = (len(methods) + columns - 1) // columns
+    fig, axes = plt.subplots(rows, columns, figsize=(2.5 * columns, 2.5 * rows + .6),
+                             squeeze=False, layout="constrained")
     scores = summary.set_index("方法")["miLISI"]
-    for axis, method in zip(axes.ravel(), methods):
+    for axis, method in zip(axes.flat, methods):
         local = coordinates.loc[coordinates["方法"].eq(method)]
-        xy = local[["UMAP1", "UMAP2"]].to_numpy()
-        source = local["来源"].to_numpy()
-        draw = np.random.default_rng(seed).permutation(len(local))
-        for name, label, color in [("真实", "Real", "#A6A6A6"), ("合成", "Synthetic", plot_color(method))]:
-            keep = draw[source[draw] == name]
-            axis.scatter(xy[keep, 0], xy[keep, 1], s=8, alpha=0.65, color=color, linewidths=0, label=label, rasterized=True)
-        axis.set(title=f"{plot_name(method)}\nmiLISI = {scores.loc[method]:.4f}", xlabel="UMAP 1", ylabel="UMAP 2", xticks=[], yticks=[])
-        axis.title.set_color(plot_color(method))
-        axis.title.set_fontsize(10)
-        axis.legend(frameon=False, fontsize=8, markerscale=2)
-        axis.spines[["top", "right"]].set_visible(False)
-    figure.suptitle(f"Real / synthetic mixing (k = {int(summary['近邻数'].iloc[0])})", fontsize=12, weight="bold", y=0.98)
-    figure.text(0.035, 0.025, "Each panel has its own joint UMAP in real-reference PCA space. Coordinates are not comparable across panels.\n"
-                "miLISI is computed in PCA space, not from these 2D projections.", fontsize=7, color="#555555")
-    save_figure(figure, output, "A3_joint_UMAP")
+        ordered = local.iloc[np.random.default_rng(42).permutation(len(local))]
+        axis.scatter(ordered["UMAP1"], ordered["UMAP2"], c=ordered["来源"].map(colors),
+                     s=.48, alpha=.51, edgecolors="none", linewidths=0, rasterized=True)
+        axis.set_aspect("equal", adjustable="box", anchor="N")
+        axis.set_axis_off()
+        axis.set_title(f"{plot_name(method)}\nmiLISI {scores.loc[method]:.4f}", fontsize=9)
+    for axis in axes.flat[len(methods):]:
+        axis.remove()
+    handles = [Line2D([], [], marker="o", linestyle="none", markeredgewidth=0, markersize=5,
+                      color=colors[source], label=label) for source, label in
+               [("真实", "Held-out real"), ("合成", "Synthetic")]]
+    fig.suptitle("Joint UMAP of held-out real and synthetic cells", fontsize=12, weight="bold")
+    fig.legend(handles=handles, loc="outside lower center", ncol=2, frameon=False, fontsize=9)
+    save_figure(fig, output, "joint_umap")

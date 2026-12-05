@@ -1,4 +1,4 @@
-"""A3 评估与绘图命令行入口。"""
+"""细胞混合度评估与绘图命令行入口。"""
 from pathlib import Path
 import sys
 
@@ -71,7 +71,7 @@ def run_a3(datasets, rows, methods, fill, scores, output, config, *, summary_onl
     import umap
     pd.DataFrame({"原region索引": selected, "原region": datasets["训练参照"].var_names[selected],
                   "ANOVA": scores[selected], "填补中位数": fill[selected]}).to_csv(
-        output / "A3_selected_regions.csv", index=False)
+        output / "selected_regions.csv", index=False)
     np.save(output / "reference_natural_medians.npy", fill)
     pc_tables = []
     for name in names:
@@ -80,41 +80,44 @@ def run_a3(datasets, rows, methods, fill, scores, output, config, *, summary_onl
         frame.insert(0, "细胞ID", datasets[name].obs_names[rows[name]])
         frame.insert(0, "数据集", name)
         pc_tables.append(frame)
-    pd.concat(pc_tables, ignore_index=True).to_csv(output / "A3_PCA_coordinates.csv", index=False)
-    summary.to_csv(output / "A3_miLISI.csv", index=False)
-    pd.concat(cell_tables, ignore_index=True).to_csv(output / "A3_miLISI_cells.csv", index=False)
-    pd.concat(group_tables, ignore_index=True).to_csv(output / "A3_type_details.csv", index=False)
-    print("A3 的 PCA 和 miLISI 已计算，开始绘制 UMAP。", flush=True)
-    parameters = dict(n_neighbors=min(config["milisi_neighbors"], len(rows["训练参照"]) - 1),
-                      random_state=config["umap_seed"], transform_seed=config["umap_seed"], n_jobs=1)
+    pd.concat(pc_tables, ignore_index=True).to_csv(output / "pca_coordinates.csv", index=False)
+    summary.to_csv(output / "mixing_summary.csv", index=False)
+    pd.concat(cell_tables, ignore_index=True).to_csv(output / "mixing_cells.csv", index=False)
+    pd.concat(group_tables, ignore_index=True).to_csv(output / "mixing_by_subclass.csv", index=False)
+    print("PCA 和 miLISI 已计算，开始绘制 UMAP。", flush=True)
+    umap_seed = config.get("umap_seed", 2022)
+    protocol["UMAP"] = {"n_neighbors": config.get("umap_neighbors", 30),
+                        "min_dist": config.get("umap_min_dist", 0.30), "metric": "euclidean",
+                        "random_state": umap_seed}
+    parameters = {**protocol["UMAP"], "transform_seed": umap_seed, "n_jobs": 1}
     joint_tables = []
     for method in methods:
         combined = np.vstack([representations["真实数据"], representations[method]])
-        joint_parameters = {**parameters, "n_neighbors": min(config["milisi_neighbors"], len(combined) - 1)}
+        joint_parameters = {**parameters, "n_neighbors": min(parameters["n_neighbors"], len(combined) - 1)}
         xy = umap.UMAP(**joint_parameters).fit_transform(combined)
         source = np.r_[np.repeat("Real", len(rows["真实数据"])), np.repeat("Synthetic", len(rows[method]))]
         joint_tables.append(pd.DataFrame({"方法": method, "来源": np.where(source == "Real", "真实", "合成"),
             "细胞ID": np.r_[datasets["真实数据"].obs_names[rows["真实数据"]], datasets[method].obs_names[rows[method]]],
             "UMAP1": xy[:, 0], "UMAP2": xy[:, 1]}))
     coordinates = pd.concat(joint_tables, ignore_index=True)
-    coordinates.to_csv(output / "A3_joint_coordinates.csv", index=False)
-    plot_joint_umap(coordinates, summary, methods, output, config["umap_seed"])
+    coordinates.to_csv(output / "joint_coordinates.csv", index=False)
+    plot_joint_umap(coordinates, summary, config.get("distribution_plot_methods", methods), output)
     return summary, protocol
 
 def evaluate(datasets, rows, methods, natural_count, output, config, region_path=None):
     real = datasets["真实数据"]
-    print("开始 A3：真实训练参照 ANOVA、PCA、30近邻 miLISI 和 UMAP。", flush=True)
+    print("开始计算真实训练参照 ANOVA、PCA、30近邻 miLISI 和 UMAP。", flush=True)
     fill, scores = natural_reference_statistics(datasets["训练参照"], rows["训练参照"], natural_count)
     a3, a3_protocol = run_a3(datasets, rows, methods, fill, scores, output, config)
 
     summary = a3
 
-    return summary, {"A3": a3_protocol}
+    return summary, {"细胞混合度": a3_protocol}
 
 
 
 def main(argv=None):
-    return evaluation_main('A3', evaluate, argv)
+    return evaluation_main('cell_mixing', evaluate, argv)
 
 
 if __name__ == '__main__':

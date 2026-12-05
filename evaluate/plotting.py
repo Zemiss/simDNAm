@@ -20,13 +20,6 @@ def plot_color(name):
     return PLOT_COLORS.get(name, "#3B73B9")
 
 
-def style_axis(axis):
-    axis.spines[["top", "right"]].set_visible(False)
-    axis.spines[["left", "bottom"]].set_linewidth(0.7)
-    axis.grid(axis="y", color="#E8E8E8", linewidth=0.5)
-    axis.set_axisbelow(True)
-
-
 def save_figure(figure, output, stem):
     with plt.rc_context({"pdf.fonttype": 42}):
         for extension in ("png", "pdf"):

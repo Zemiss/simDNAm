@@ -150,7 +150,7 @@ def generate(output, prepared, weights, definition, device, rows, sampler, steps
 
 
 def compare(output, records, prepared, rows, excluded):
-    print("开始官方 A2 评分", flush=True)
+    print("开始距离分层共甲基化评分", flush=True)
     with ExitStack() as stack:
         training = ad.read_h5ad(prepared / "TrainingReal.h5ad")
         heldout = ad.read_h5ad(prepared / "HeldoutReal.h5ad", backed="r")
@@ -169,7 +169,7 @@ def compare(output, records, prepared, rows, excluded):
                                                    excluded_pairs_csv=excluded)
     errors = summary.set_index("方法")[DISTANCE_ERROR_COLUMN]
     if len(protocol["有效亚类"]) != 3 or not np.isfinite(errors).all():
-        raise ValueError(f"A2 评分缺失: {protocol['未评分亚类']}")
+        raise ValueError(f"距离分层共甲基化评分缺失: {protocol['未评分亚类']}")
     for record in records:
         record["error"] = errors[record["h5ad"]]
     return protocol
@@ -223,9 +223,9 @@ def main():
                 "独立解码": "保持 50 步 DDIM 和四状态条件解码，共用局部及缺失噪声，跳过 Copula 矩阵乘法及归一化",
                 "端到端定义": "输入及权重载入起至 LZF 压缩 H5AD 写出并重命名止，包含生成校验，评估另计",
                 "各段定义": "潜采样与解码完成后同步 CUDA，解码含 CPU 逆分布采样和输出数组构建",
-                "误差定义": "官方 A2，按三个亚类等权平均，每亚类取五个相对 5–10 Mb 锚点的有符号 Pearson 曲线误差的平均绝对值",
-                "A2适配": "所有变体、所有种子及真实对照共用有效区域对，真实留出按固定模板子集评分",
-                "A2种子": 42, "A2": a2, "GPU": torch.cuda.get_device_name(device),
+                "误差定义": "距离分层共甲基化误差，按三个亚类等权平均，每亚类取五个相对 5–10 Mb 锚点的有符号 Pearson 曲线误差的平均绝对值",
+                "评分区域对": "所有变体、所有种子及真实对照共用有效区域对，真实留出按固定模板子集评分",
+                "共甲基化评分种子": 42, "距离分层共甲基化": a2, "GPU": torch.cuda.get_device_name(device),
                 "CUDA_VISIBLE_DEVICES": __import__("os").environ.get("CUDA_VISIBLE_DEVICES"), "CPU线程设置": 8,
                 "PyTorch": str(torch.__version__),
                 "源码SHA256": {str(path.name): hashlib.sha256(path.read_bytes()).hexdigest()

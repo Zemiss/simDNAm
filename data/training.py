@@ -67,6 +67,8 @@ def materialize_inputs(
     work_dir: Path,
     expected_features: np.ndarray,
     row_block: int = 16,
+    *,
+    holdout_key: str | None = None,
 ) -> tuple[np.memmap, pd.DataFrame, np.ndarray, float]:
     source_info, _, _ = inspect_inputs(paths)
     total_rows = int(source_info["n_cells"].sum())
@@ -96,6 +98,10 @@ def materialize_inputs(
                     "source_dataset": source,
                 }
             )
+            if holdout_key is not None:
+                if holdout_key not in item.obs:
+                    raise ValueError(f"缺少整组留出字段 obs[{holdout_key!r}]：{path}")
+                local_obs["holdout_group"] = item.obs[holdout_key].astype("string").str.strip().to_numpy()
             metadata_parts.append(local_obs)
 
             for start in range(0, item.n_obs, row_block):

@@ -1,4 +1,4 @@
-"""A1 评估指标，沿用原正式定义。"""
+"""边缘分布、亚类均值及端点比例指标。"""
 import numpy as np
 import pandas as pd
 from numba import njit

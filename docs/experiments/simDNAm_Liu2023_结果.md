@@ -4,6 +4,27 @@
 
 在根据 Liu 等研究选取的三个窗口中，simDNAm 保留了留出数据中亚类间甲基化水平差异的方向（图 4c）。例如，在 *Tle4* 基因体窗口，L6 CT CTX Glut 和 Pvalb Gaba 的真实平均甲基化比例分别为 0.230 和 0.950，模拟值分别为 0.277 和 0.910。在覆盖 *Rasgrf2* 差异甲基化区的窗口中，L2/3 IT CTX Glut 与 L6 CT CTX Glut 的均值差从真实数据的 0.253 缩小至模拟数据的 0.183，表明局部亚类差异的幅度仍有偏差。[Liu 等，Nature，2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10719113/)
 
+#### 缺失模式保真性
+
+在图 4 的 Liu2023 留出队列中，真实数据和 simDNAm 的总体缺失率分别为 20.09% 和 20.68%。simDNAm 的细胞缺失率分布与真实留出的 1-Wasserstein 距离为 0.95 个百分点，较总体缺失率也接近真实的 FittedMarginal（4.83 个百分点）低 80.4%。真实留出的细胞缺失率第 10 至第 90 百分位为 12.64%–30.05%，simDNAm 为 14.02%–30.23%，FittedMarginal 为 18.99%–21.52%。在窗口层面，simDNAm 的缺失率平均绝对误差为 1.26 个百分点，Spearman 相关为 0.979。直接用训练数据校准各窗口缺失率的 FittedMarginal 在窗口级更接近真实。旧版 simscDNAm 在后处理中复用同亚类训练细胞的整行缺失掩码，在细胞级和窗口级均更接近真实（补充表）。
+
+**补充表｜Liu2023 留出队列的缺失模式保真性**
+
+| 方法 | 总体缺失率（%） | 细胞缺失率 1-WD（百分点）↓ | 窗口缺失率 MAE（百分点）↓ | 窗口缺失率 Spearman ↑ |
+|---|---:|---:|---:|---:|
+| 真实留出 | 20.09 | — | — | — |
+| simDNAm | 20.68 | 0.95 | 1.26 | 0.979 |
+| FittedMarginal | 19.84 | 4.83 | 0.82 | 0.989 |
+| 旧版 simscDNAm | 19.84 | 0.28 | 1.08 | 0.980 |
+| Independent ZOIB | 0.00 | 20.09 | 20.09 | — |
+| PCA-GMM | 0.00 | 20.09 | 20.09 | — |
+| simATAC | 0.00 | 20.09 | 20.09 | — |
+| simCAS | 0.00 | 20.09 | 20.09 | — |
+| Standard VAE | 0.00 | 20.09 | 20.09 | — |
+| Standard Latent Diffusion | 0.00 | 20.09 | 20.09 | — |
+
+所有方法使用同一组 272,544 个天然 10 kb 窗口，且各有与真实留出相同的 1,169 个细胞和 22 个亚类配额。NaN 计为缺失，精确 0 计为观测。逐细胞缺失率以窗口数为分母，1-WD 比较各方法与真实留出的细胞缺失率分布。逐窗口缺失率以细胞数为分母，MAE 和 Spearman 比较按窗口 ID 对齐的缺失率。六种基线的发布矩阵不含 NaN，窗口缺失率恒为零，Spearman 相关未定义。结果描述这组固定留出和发布矩阵。 [完整得分](../../outputs/reports/Figure4_Liu2023_SourceData/missingness_scores.csv) · [逐细胞计数](../../outputs/reports/Figure4_Liu2023_SourceData/missingness_cells.csv) · [输入协议](../../outputs/reports/Figure4_Liu2023_SourceData/missingness_protocol.json)
+
 #### 基因组区域间依赖关系
 
 真实留出细胞的短距离共甲基化在扣除 5–10 Mb 同染色体背景后仍然可见。我们在训练样本量最大的三个可评估亚类内，基于共同有效的天然区域对计算带符号的 Pearson 相关，并排除用于模型内部选模的区域对。10 kb 层的远距校正平均相关在真实留出和 simDNAm 中分别为 0.00730 和 0.00438，随后总体随距离衰减（图 4b）。simDNAm 对五个近距层的平均绝对误差为 0.00282，在参评模拟方法中最低，FittedMarginal 和 Independent ZOIB 分别为 0.00463 和 0.00489，独立真实分样对照为 0.00195。按 19 条常染色体配对重抽样，FittedMarginal 与 simDNAm 的误差差值的 95% 百分位区间为 −3.54 × 10⁻⁴ 至 2.92 × 10⁻³。simDNAm 同时高估了远距背景相关，5–10 Mb 层的未校正平均相关为 0.00608，真实留出为 0.00223。
@@ -24,22 +45,22 @@
 
 ### 计算效率与可扩展性评价
 
-[图 6 矢量版](../../outputs/figures/Figure6_Liu2023_Efficiency.pdf) · [图注](../../outputs/reports/Figure6_simDNAm/Figure6_图注.md) · [源数据](../../outputs/reports/Figure6_simDNAm)
+图 6 的四组基准在同一张物理 NVIDIA RTX PRO 5000 72GB Blackwell GPU 上依次运行，CPU 线程设置为 8。服务器为共享环境，每组记录三次技术重复，并定期采样整卡资源状态。 [统一测量协议](../../outputs/reports/Figure6_simDNAm/single_gpu_protocol.json) · [图 6 矢量版](../../outputs/figures/Figure6_Liu2023_Efficiency.pdf) · [图注](../../outputs/reports/Figure6_simDNAm/Figure6_图注.md) · [源数据](../../outputs/reports/Figure6_simDNAm/Figure6_Liu2023_SourceData.zip)
 
 #### 不同特征维度下的训练效率
 
-我们从 Liu2023 内部训练集分层抽取固定的 1,152 个细胞，构建 4,096、16,384、65,536 和 272,544 个天然窗口的嵌套区域子集，每个规模独立运行三次。各次运行对 VAE 和潜空间 DiT 分别执行两轮训练，共 96 次和 18 次优化更新。VAE 编码遍历全部输入区域，每次更新抽样解码 3,072 个窗口。峰值张量显存随维度增加，由 295.7 MiB 增至 2,583.8 MiB，约为 8.74 倍。四种规模的神经训练计时中位数为 3.37–3.94 秒，三次运行的耗时范围相互重叠（图 6a）。计时合计包括 VAE 优化、潜变量缓存与 DiT 优化。数据传输与参数初始化单列，Copula 拟合和最终选模属于完整训练的其他阶段。 [逐次记录](../../outputs/reports/Figure6_simDNAm/training_runs.csv) · [训练计时口径](../../outputs/reports/Figure6_simDNAm/training_protocol.json)
+我们从 Liu2023 内部训练集分层抽取固定的 1,152 个细胞，在 4,096、16,384、65,536 和 272,544 个天然窗口的嵌套子集上测量神经训练阶段的资源开销。VAE 和潜空间 DiT 各训练两轮，对应 96 和 18 次优化更新。VAE 编码使用全部输入区域，每次更新抽样解码 3,072 个窗口。随着区域数从 4,096 增至 272,544，峰值张量显存由 295.7 MiB 增至 2,583.8 MiB。四个尺度的耗时中位数依次为 2.39、2.72、2.56、2.33 秒（图 6a）。该计时覆盖 VAE 优化、潜变量缓存与 DiT 优化。数据传输和参数初始化单独计时，Copula 拟合与最终选模属于完整训练的其他阶段。 [逐次记录](../../outputs/reports/Figure6_simDNAm/training_runs.csv) · [计时口径](../../outputs/reports/Figure6_simDNAm/training_protocol.json)
 
 #### 全维生成的资源开销
 
-simDNAm 在单张 NVIDIA RTX PRO 5000 72GB Blackwell 上完成了 Liu2023 的全维生成。固定发布版权重、50 步 DDIM 和 272,544 个天然窗口，生成 128、512 和 1,169 个细胞的端到端耗时中位数分别为 15.7、38.1 和 235.7 秒（图 6b）。在共享服务器上，1,169 个细胞的三次耗时为 72.9–258.7 秒。三次 PyTorch 保留显存峰值均为 588 MiB，主机进程峰值 RSS 的中位数为 3.37 GiB。全量生成中，分块解码占各次端到端耗时的 82%–96%。 [逐次记录](../../outputs/reports/Figure6_simDNAm/runs.csv) · [测量口径](../../outputs/reports/Figure6_simDNAm/protocol.json)
+固定发布版权重、50 步 DDIM 和 272,544 个天然窗口，simDNAm 生成 128、512 和 1,169 个细胞的端到端耗时中位数分别为 30.9、96.6、187.6 秒（图 6b）。全量生成的三次耗时为 183.2–197.1 秒，PyTorch 峰值保留显存中位数为 588 MiB，主机进程峰值 RSS 中位数为 3.29 GiB。分块解码占各次全量生成耗时的 89%–90%。 [逐次记录](../../outputs/reports/Figure6_simDNAm/runs.csv) · [计时口径](../../outputs/reports/Figure6_simDNAm/protocol.json)
 
 #### 低秩 Copula 的采样和存储开销
 
-使用相同的发布载荷和归一化规则构造秩 32 采样器与显式稠密 Cholesky 采样器。两者相关矩阵的最大绝对差小于 8.4 × 10⁻⁷。在 1,024 个窗口上，两种实现的稳态耗时接近。在 4,096 和 8,192 个窗口上，低秩实现的单批耗时中位数分别为 0.120 和 0.098 毫秒，稠密实现分别为 0.562 和 0.951 毫秒（图 6c，每批 128 个细胞）。在 8,192 个窗口上，低秩和稠密实现的张量显存峰值分别为 34.2 和 523.4 MiB。全维低秩采样每批耗时中位数为 4.85 毫秒，载荷及归一化向量占 34.3 MiB。相同维度下，单个未压缩 `float32` 稠密因子的理论存储量为 276.7 GiB。该对照的计时终点是 Copula 分位数，完整的四状态逆边际变换和写盘在图 6b 的端到端测量中计入。 [逐次记录](../../outputs/reports/Figure6_simDNAm/copula_runs.csv) · [等价性验证与测量口径](../../outputs/reports/Figure6_simDNAm/copula_protocol.json)
+在相同的发布载荷和归一化规则下，秩 32 与显式稠密 Cholesky 实现的相关矩阵最大绝对差为 8.51 × 10⁻⁷。在 4,096 个窗口上，两种实现每批 128 个细胞的稳态采样中位耗时分别为 0.112 和 0.138 毫秒。在 8,192 个窗口上，两者的耗时分别为 0.200 和 0.590 毫秒，稠密实现耗时为低秩实现的 2.95 倍，低秩与稠密实现的峰值张量显存分别为 58.0 和 547.3 MiB（图 6c）。全维低秩采样的中位耗时为 2.41 毫秒，载荷及归一化向量占 34.3 MiB。相同维度下，单个未压缩 `float32` 稠密因子的理论存储量为 276.7 GiB。微基准的计时终点为 Copula 分位数。 [逐次记录](../../outputs/reports/Figure6_simDNAm/copula_runs.csv) · [等价性核验与计时口径](../../outputs/reports/Figure6_simDNAm/copula_protocol.json)
 
 #### 生成保真性与计算效率的权衡
 
-固定发布版权重、三种亚类的 512 个留出模板细胞和 272,544 个天然窗口，在一张 NVIDIA RTX A6000 上按三个共用种子配对比较采样配置。保留秩 32 Copula 时，定标高斯和 10、25、50 步 DDIM 的距离分层共甲基化误差中位数介于 0.00315 与 0.00338 之间，各配置的逐次误差范围重叠（图 6d）。将 50 步减至 10 步后，潜采样耗时中位数从 2.27 秒降至 0.58 秒，端到端耗时从 36.97 秒降至 35.59 秒。分块解码在各配置下仍是主要耗时阶段。
+固定发布版权重、三种亚类的 512 个留出模板细胞和 272,544 个天然窗口，使用三个共用种子配对比较采样配置。保留秩 32 Copula 时，定标高斯和 10、25、50 步 DDIM 的距离分层共甲基化误差中位数为 0.00337–0.00350（图 6d）。将 50 步减至 10 步后，潜采样耗时中位数由 2.68 秒变为 0.67 秒，端到端耗时由 93.59 秒变为 92.01 秒。
 
-保持 50 步 DDIM 并直接跳过 Copula 矩阵乘法后，三个配对种子的共甲基化误差均增大，中位数从 0.00330 升至 0.00614，端到端耗时中位数为 38.08 秒。以这组留出细胞和资源设置为限，缩短潜采样减少了采样阶段的耗时，保留区域联合依赖改善了距离分层共甲基化保真性。 [逐次记录](../../outputs/reports/Figure6_simDNAm/tradeoff_runs.csv) · [测量与评估协议](../../outputs/reports/Figure6_simDNAm/tradeoff_protocol.json)
+保持 50 步 DDIM 并按窗口独立解码后，共甲基化误差在 3/3 个配对种子中升高，中位数由 0.00346 变为 0.00622，端到端耗时中位数为 97.98 秒。图 6b 的 512 个细胞按原留出顺序等间隔取样，图 6d 的 512 个细胞在三个亚类内按固定配额取样。 [逐次记录](../../outputs/reports/Figure6_simDNAm/tradeoff_runs.csv) · [测量与评估协议](../../outputs/reports/Figure6_simDNAm/tradeoff_protocol.json)

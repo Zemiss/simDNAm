@@ -12,4 +12,13 @@ python -m data.prepare --help
 
 输出为 `TrainingReal.h5ad`、`HeldoutReal.h5ad`、细胞清单和 `run_summary.json`。训练和生成使用天然区域轴，填补统计只使用训练数据。Liu2023 主队列的 22 个亚类划分在 `outputs/min10-natural/preprocessing/liu2023/full/`。
 
+Liu2023 整样本留出使用原始 `obs['Sample']`。例如，以下命令完整留出 AUD-2 的 `10C_190411`（GSE215213），在其余样本中保留训练细胞不少于 10 个的亚类，并将规则同样应用于留出集。两份矩阵的 `obs['holdout_group']` 与细胞清单保存样本编号。
+
+```bash
+python -m data.prepare --dataset liu2023/holdout-10C_190411 \
+  --holdout-key Sample --holdout-group 10C_190411
+```
+
+整样本验证需从这套 `TrainingReal.h5ad` 重训生成模型和基线。生成模板沿用同目录的 `HeldoutReal.h5ad`，仅使用亚类配额、细胞标识和区域轴。
+
 `preprocessing.py` 实现划分与导出，`training.py` 实现分块输入和训练 Dataset，`evaluation.py` 实现评估预处理，`baseline.py` 实现基线共用读入和逐元素核对，`paths.py` 管理默认路径与服务器输出约束。原始数据不提交 Git。

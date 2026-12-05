@@ -1189,14 +1189,14 @@
   "PyTorch版本": "2.13.0.dev20260511+cu132",
   "CUDA版本": "13.2",
   "设备": {
-    "index": "0",
-    "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
+    "index": "1",
+    "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
     "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
     "memory.total": "73415",
-    "memory.used": "48874",
-    "utilization.gpu": "0",
+    "memory.used": "23383",
+    "utilization.gpu": "2",
     "driver_version": "595.91.07",
-    "活动计算进程数": 9
+    "活动计算进程数": 3
   },
   "区域尺度": [
     4096,
@@ -1248,7 +1248,7 @@
   },
   "范围限制": "短预算单候选重训。验证、检查点读写、源 H5AD 读取、模块构造、Copula 残差与载荷拟合及强度选模均在 train_total 之外。",
   "Copula未测原因": "完整拟合需要全边界变换、分距离附近区域对采样及验证强度选模；未对嵌套轴移植这些阶段。",
-  "一次性源读取秒": 27.009584264829755,
+  "一次性源读取秒": 63.66464538220316,
   "显存": "MiB，PyTorch CUDA 分配器的训练进程张量峰值；另存进程保留显存和计时段起点张量显存。",
   "共享GPU条件": "记录每次实验前后的整卡瞬时状态，运行时有其他服务器进程，数据为共享环境下的实测。",
   "CPU线程数": 8,
@@ -1257,294 +1257,294 @@
       "regions": 16384,
       "repeat": 1,
       "before": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
         "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
         "memory.total": "73415",
-        "memory.used": "48874",
-        "utilization.gpu": "0",
+        "memory.used": "23383",
+        "utilization.gpu": "3",
         "driver_version": "595.91.07",
-        "活动计算进程数": 9
+        "活动计算进程数": 3
       },
       "after": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
         "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
         "memory.total": "73415",
-        "memory.used": "49954",
-        "utilization.gpu": "5",
+        "memory.used": "24462",
+        "utilization.gpu": "88",
         "driver_version": "595.91.07",
-        "活动计算进程数": 10
+        "活动计算进程数": 4
       }
     },
     {
       "regions": 65536,
       "repeat": 1,
       "before": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
         "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
         "memory.total": "73415",
-        "memory.used": "49488",
-        "utilization.gpu": "5",
+        "memory.used": "23996",
+        "utilization.gpu": "2",
         "driver_version": "595.91.07",
-        "活动计算进程数": 10
+        "活动计算进程数": 4
       },
       "after": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
         "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
         "memory.total": "73415",
-        "memory.used": "50434",
-        "utilization.gpu": "35",
+        "memory.used": "24942",
+        "utilization.gpu": "37",
         "driver_version": "595.91.07",
-        "活动计算进程数": 10
+        "活动计算进程数": 4
       }
     },
     {
       "regions": 4096,
       "repeat": 1,
       "before": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
         "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
         "memory.total": "73415",
-        "memory.used": "49488",
-        "utilization.gpu": "35",
-        "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      },
-      "after": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
-        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
-        "memory.total": "73415",
-        "memory.used": "49862",
+        "memory.used": "23996",
         "utilization.gpu": "10",
         "driver_version": "595.91.07",
-        "活动计算进程数": 10
+        "活动计算进程数": 4
+      },
+      "after": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
+        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "memory.total": "73415",
+        "memory.used": "24370",
+        "utilization.gpu": "21",
+        "driver_version": "595.91.07",
+        "活动计算进程数": 4
       }
     },
     {
       "regions": 272544,
       "repeat": 1,
       "before": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
         "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
         "memory.total": "73415",
-        "memory.used": "49488",
-        "utilization.gpu": "96",
-        "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      },
-      "after": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
-        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
-        "memory.total": "73415",
-        "memory.used": "52132",
-        "utilization.gpu": "5",
-        "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      }
-    },
-    {
-      "regions": 65536,
-      "repeat": 2,
-      "before": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
-        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
-        "memory.total": "73415",
-        "memory.used": "49488",
-        "utilization.gpu": "5",
-        "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      },
-      "after": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
-        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
-        "memory.total": "73415",
-        "memory.used": "50434",
-        "utilization.gpu": "78",
-        "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      }
-    },
-    {
-      "regions": 16384,
-      "repeat": 2,
-      "before": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
-        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
-        "memory.total": "73415",
-        "memory.used": "49488",
-        "utilization.gpu": "78",
-        "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      },
-      "after": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
-        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
-        "memory.total": "73415",
-        "memory.used": "49954",
-        "utilization.gpu": "5",
-        "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      }
-    },
-    {
-      "regions": 4096,
-      "repeat": 2,
-      "before": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
-        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
-        "memory.total": "73415",
-        "memory.used": "49488",
-        "utilization.gpu": "5",
-        "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      },
-      "after": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
-        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
-        "memory.total": "73415",
-        "memory.used": "49862",
+        "memory.used": "23996",
         "utilization.gpu": "3",
         "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      }
-    },
-    {
-      "regions": 272544,
-      "repeat": 2,
-      "before": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
-        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
-        "memory.total": "73415",
-        "memory.used": "49488",
-        "utilization.gpu": "3",
-        "driver_version": "595.91.07",
-        "活动计算进程数": 10
+        "活动计算进程数": 4
       },
       "after": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
         "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
         "memory.total": "73415",
-        "memory.used": "52132",
-        "utilization.gpu": "5",
-        "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      }
-    },
-    {
-      "regions": 272544,
-      "repeat": 3,
-      "before": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
-        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
-        "memory.total": "73415",
-        "memory.used": "49488",
-        "utilization.gpu": "5",
-        "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      },
-      "after": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
-        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
-        "memory.total": "73415",
-        "memory.used": "52132",
-        "utilization.gpu": "5",
-        "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      }
-    },
-    {
-      "regions": 65536,
-      "repeat": 3,
-      "before": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
-        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
-        "memory.total": "73415",
-        "memory.used": "49488",
-        "utilization.gpu": "5",
-        "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      },
-      "after": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
-        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
-        "memory.total": "73415",
-        "memory.used": "50434",
-        "utilization.gpu": "5",
-        "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      }
-    },
-    {
-      "regions": 16384,
-      "repeat": 3,
-      "before": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
-        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
-        "memory.total": "73415",
-        "memory.used": "49488",
-        "utilization.gpu": "5",
-        "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      },
-      "after": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
-        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
-        "memory.total": "73415",
-        "memory.used": "49954",
-        "utilization.gpu": "7",
-        "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      }
-    },
-    {
-      "regions": 4096,
-      "repeat": 3,
-      "before": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
-        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
-        "memory.total": "73415",
-        "memory.used": "49488",
+        "memory.used": "26640",
         "utilization.gpu": "25",
         "driver_version": "595.91.07",
-        "活动计算进程数": 10
-      },
-      "after": {
-        "index": "0",
-        "uuid": "GPU-24a0952a-263d-5144-4379-508fc70c6cb4",
+        "活动计算进程数": 4
+      }
+    },
+    {
+      "regions": 65536,
+      "repeat": 2,
+      "before": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
         "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
         "memory.total": "73415",
-        "memory.used": "49862",
-        "utilization.gpu": "7",
+        "memory.used": "23996",
+        "utilization.gpu": "25",
         "driver_version": "595.91.07",
-        "活动计算进程数": 10
+        "活动计算进程数": 4
+      },
+      "after": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
+        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "memory.total": "73415",
+        "memory.used": "24942",
+        "utilization.gpu": "98",
+        "driver_version": "595.91.07",
+        "活动计算进程数": 4
+      }
+    },
+    {
+      "regions": 16384,
+      "repeat": 2,
+      "before": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
+        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "memory.total": "73415",
+        "memory.used": "23996",
+        "utilization.gpu": "98",
+        "driver_version": "595.91.07",
+        "活动计算进程数": 4
+      },
+      "after": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
+        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "memory.total": "73415",
+        "memory.used": "24462",
+        "utilization.gpu": "28",
+        "driver_version": "595.91.07",
+        "活动计算进程数": 4
+      }
+    },
+    {
+      "regions": 4096,
+      "repeat": 2,
+      "before": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
+        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "memory.total": "73415",
+        "memory.used": "23996",
+        "utilization.gpu": "28",
+        "driver_version": "595.91.07",
+        "活动计算进程数": 4
+      },
+      "after": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
+        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "memory.total": "73415",
+        "memory.used": "24370",
+        "utilization.gpu": "24",
+        "driver_version": "595.91.07",
+        "活动计算进程数": 4
+      }
+    },
+    {
+      "regions": 272544,
+      "repeat": 2,
+      "before": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
+        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "memory.total": "73415",
+        "memory.used": "23996",
+        "utilization.gpu": "74",
+        "driver_version": "595.91.07",
+        "活动计算进程数": 4
+      },
+      "after": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
+        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "memory.total": "73415",
+        "memory.used": "26640",
+        "utilization.gpu": "21",
+        "driver_version": "595.91.07",
+        "活动计算进程数": 4
+      }
+    },
+    {
+      "regions": 272544,
+      "repeat": 3,
+      "before": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
+        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "memory.total": "73415",
+        "memory.used": "23996",
+        "utilization.gpu": "21",
+        "driver_version": "595.91.07",
+        "活动计算进程数": 4
+      },
+      "after": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
+        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "memory.total": "73415",
+        "memory.used": "26640",
+        "utilization.gpu": "8",
+        "driver_version": "595.91.07",
+        "活动计算进程数": 4
+      }
+    },
+    {
+      "regions": 65536,
+      "repeat": 3,
+      "before": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
+        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "memory.total": "73415",
+        "memory.used": "23996",
+        "utilization.gpu": "8",
+        "driver_version": "595.91.07",
+        "活动计算进程数": 4
+      },
+      "after": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
+        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "memory.total": "73415",
+        "memory.used": "24942",
+        "utilization.gpu": "25",
+        "driver_version": "595.91.07",
+        "活动计算进程数": 4
+      }
+    },
+    {
+      "regions": 16384,
+      "repeat": 3,
+      "before": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
+        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "memory.total": "73415",
+        "memory.used": "23996",
+        "utilization.gpu": "16",
+        "driver_version": "595.91.07",
+        "活动计算进程数": 4
+      },
+      "after": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
+        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "memory.total": "73415",
+        "memory.used": "24462",
+        "utilization.gpu": "76",
+        "driver_version": "595.91.07",
+        "活动计算进程数": 4
+      }
+    },
+    {
+      "regions": 4096,
+      "repeat": 3,
+      "before": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
+        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "memory.total": "73415",
+        "memory.used": "23996",
+        "utilization.gpu": "76",
+        "driver_version": "595.91.07",
+        "活动计算进程数": 4
+      },
+      "after": {
+        "index": "1",
+        "uuid": "GPU-85aaaf21-1465-0024-3d9f-06252f56aa36",
+        "name": "NVIDIA RTX PRO 5000 72GB Blackwell",
+        "memory.total": "73415",
+        "memory.used": "24370",
+        "utilization.gpu": "24",
+        "driver_version": "595.91.07",
+        "活动计算进程数": 4
       }
     }
   ],
   "源码SHA256": {
     "simDNAm/模型.ipynb": "62109bb924659e4dde57ac79e19d974a717facdadb8fb8518f5bf5eb5b14afe3",
-    "simDNAm/训练.ipynb": "71f6b43972889a81ad7830e81f12e93313859918bb2a517dfc8b0ae3f034acd1",
-    "evaluate/efficiency/simdnam_training.py": "151757924c951e6555221d04cc590ec68f6848027a844fc197d4c1161be6b424"
+    "simDNAm/训练.ipynb": "11b1e9f0456b366822a791355eac0b489ed042bce03046cc32af6339073f6724",
+    "evaluate/任务三/simdnam_training.py": "2c1331552fd528a536d65449bca9ed7377575340dca1c6127352ace656661075"
   }
 }

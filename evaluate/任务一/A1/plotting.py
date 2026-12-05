@@ -1,11 +1,12 @@
-"""A1 对应实验图。"""
+"""文献窗口中各细胞类型的真实与合成甲基化边缘分布。"""
 import numpy as np
 import pandas as pd
 from matplotlib.colors import to_rgba
 from matplotlib.patches import Patch
-from matplotlib.ticker import MaxNLocator
+
 from data.evaluation import dense_block, read_labels
-from evaluate.plotting import plt, plot_name, plot_color, style_axis, save_figure
+from evaluate.plotting import plt, plot_name, plot_color, save_figure
+
 
 def probability_histogram(values, edges):
     """按全部有限原值归一化；越界值单独报告，不压入边缘分箱。"""
@@ -43,107 +44,63 @@ def load_plot_regions(real, natural_count, path, assembly):
     return table
 
 
-def marginal_legend(figure, methods, y=0.99):
-    handles = [Patch(facecolor=to_rgba(plot_color(name), 0.4), edgecolor=plot_color(name), label=plot_name(name))
-               for name in ["真实数据", *methods]]
-    figure.legend(handles=handles, loc="upper center", ncol=len(handles), frameon=False, fontsize=8,
-                  bbox_to_anchor=(0.5, y))
-
-
-def draw_marginal(axis, real_histogram, synthetic_histogram, method, edges):
-    style_axis(axis)
-    for name, histogram, edge_color in [("真实数据", real_histogram, "#555555"),
-                                       (method, synthetic_histogram, plot_color(method))]:
-        axis.stairs(histogram[0], edges, fill=True, linewidth=0.8,
-                    edgecolor=edge_color, facecolor=to_rgba(plot_color(name), 0.35))
-    outside = synthetic_histogram[1]
-    annotation = f"Out of [0, 1]: {outside:.1%}" if np.isfinite(outside) else "Out of [0, 1]: n/a"
-    axis.text(0.98, 0.95, annotation, transform=axis.transAxes, fontsize=6.5, va="top", ha="right")
-    axis.set(xlim=(0, 1), xticks=np.linspace(0, 1, 6))
-    axis.yaxis.set_major_locator(MaxNLocator(3))
-    axis.tick_params(labelsize=7, length=3)
-
-
-def plot_marginal_regions(datasets, rows, methods, regions, output):
-    selected = regions["原region索引"].to_numpy(dtype=int)
-    regions.to_csv(output / "A1_plot_regions.csv", index=False)
-    values = {name: dense_block(datasets[name], rows[name], selected) for name in ["真实数据", *methods]}
-    edges = np.linspace(0, 1, 31)
-    figure, axes = plt.subplots(len(selected), len(methods), figsize=(3.15 * len(methods), 2.0 * len(selected) + 0.7),
-                                sharex=True, sharey="row", squeeze=False)
-    figure.subplots_adjust(left=0.075, right=0.995, bottom=0.85 / figure.get_figheight(), top=1 - 0.95 / figure.get_figheight(), wspace=0.10, hspace=0.34)
-    source_tables = []
-    for i, row in regions.iterrows():
-        histograms = {name: probability_histogram(values[name][:, i], edges) for name in ["真实数据", *methods]}
-        upper = max(0.1, np.ceil(max(item[0].max() for item in histograms.values()) * 12) / 10)
-        for name, (probabilities, outside, count) in histograms.items():
-            source_tables.append(pd.DataFrame({"原region": row["原region"], "方法": name,
-                "分箱左界": edges[:-1], "分箱右界": edges[1:], "概率": probabilities,
-                "有限值数": count, "越界比例": outside}))
-        for j, method in enumerate(methods):
-            axis = axes[i, j]
-            draw_marginal(axis, histograms["真实数据"], histograms[method], method, edges)
-            axis.text(0.02, 0.95, str(row["原region"]), transform=axis.transAxes, fontsize=6, va="top", color="#555555")
-            axis.set_ylim(0, upper)
-            if i == 0:
-                axis.set_title(plot_name(method), color=plot_color(method), fontsize=10, weight="bold", pad=7)
-            if i == len(selected) - 1:
-                axis.set_xlabel("Methylation level", fontsize=8)
-            if j == 0:
-                axis.set_ylabel(f"{row['展示名称']}\nProbability per bin", fontsize=8)
-    marginal_legend(figure, methods, 0.98)
-    figure.suptitle("Literature-guided Tle4 locus windows (mm10)" if regions["展示名称"].str.startswith("Tle4").all()
-                     else "Literature-guided marginal distributions", fontsize=11, weight="bold", y=1.01)
-    figure.text(0.075, 0.015, "All cell types pooled. Shared 30 bins; finite values only; out-of-range mass is not clipped.\n"
-                  "Windows are within the published example locus.",
-                fontsize=7, color="#555555")
-    pd.concat(source_tables, ignore_index=True).to_csv(output / "A1_plot_histograms.csv", index=False)
-    save_figure(figure, output, "A1_marginal_regions")
-
-
 def plot_region_by_type(datasets, rows, methods, regions, output):
     detail = regions.loc[regions["单区域展示"].eq(1)].iloc[0]
     levels = detail["展示细胞类型"].split("|")
-    names = ["真实数据", *methods]
-    labels = {name: read_labels(datasets[name], rows[name]) for name in names}
-    values = {name: dense_block(datasets[name], rows[name], [int(detail["原region索引"])]).ravel() for name in names}
-    for name in names:
-        if any(not np.any(labels[name] == level) for level in levels):
-            raise ValueError(f"{name} 缺少清单指定的展示细胞类型，不静默混合或替换标签")
+    # 旧队列将同一皮层类型细分，按清单给出的前缀合并这些亚类。
+    prefixes = str(detail.get("展示亚类前缀", "")).split("|") if pd.notna(detail.get("展示亚类前缀")) else []
+    if prefixes and len(prefixes) != len(levels):
+        raise ValueError("展示亚类前缀须与展示细胞类型一一对应")
     edges = np.linspace(0, 1, 31)
-    histograms = {(name, level): probability_histogram(values[name][labels[name] == level], edges)
-                  for name in names for level in levels}
-    upper = max(0.1, np.ceil(max(item[0].max() for item in histograms.values()) * 12) / 10)
-    figure, axes = plt.subplots(len(methods), len(levels), figsize=(3.0 * len(levels), 1.9 * len(methods) + 1),
-                                sharex=True, sharey=True, squeeze=False)
-    figure.subplots_adjust(left=0.09, right=0.995, bottom=0.85 / figure.get_figheight(), top=1 - 1.35 / figure.get_figheight(), wspace=0.12, hspace=0.24)
-    for i, method in enumerate(methods):
+    histograms, source_tables = {}, []
+    for name in ["真实数据", *methods]:
+        labels = read_labels(datasets[name], rows[name])
+        values = dense_block(datasets[name], rows[name], [int(detail["原region索引"])]).ravel()
         for j, level in enumerate(levels):
-            axis = axes[i, j]
-            real_histogram, synthetic_histogram = histograms["真实数据", level], histograms[method, level]
-            draw_marginal(axis, real_histogram, synthetic_histogram, method, edges)
-            axis.text(0.02, 0.95, f"n: R={real_histogram[2]}, S={synthetic_histogram[2]}",
-                      transform=axis.transAxes, fontsize=6.5, va="top", color="#555555")
-            axis.set_ylim(0, upper)
-            if i == 0:
-                axis.set_title(level.replace(" CTX Glut", "\nCTX Glut"), fontsize=9, pad=8)
+            mask = labels == level
+            if not mask.any() and prefixes:
+                mask = np.char.startswith(labels.astype(str), prefixes[j] + " ")
+            probability, outside, count = probability_histogram(values[mask], edges)
+            histograms[name, level] = probability, outside, count
+            source_tables.append(pd.DataFrame({"原region": detail["原region"], "细胞类型": level, "方法": name,
+                "分箱左界": edges[:-1], "分箱右界": edges[1:], "概率": probability if count else np.nan,
+                "有限值数": count, "越界比例": outside, "细胞数": int(mask.sum())}))
+
+    columns = min(4, len(methods))
+    rows_count = (len(methods) + columns - 1) // columns
+    fig = plt.figure(figsize=(3.1 * columns + .75, 1.5 + (1.25 * len(levels) + .45) * rows_count),
+                     layout="constrained")
+    title = f"{detail['展示名称']}  ·  {detail['基因组版本']}  {detail['原region']}"
+    fig.suptitle(title, fontsize=12, weight="bold")
+    grid = fig.add_gridspec(rows_count * len(levels), columns)
+    for i, name in enumerate(methods):
+        row, col = divmod(i, columns)
+        color = plot_color(name)
+        for j, level in enumerate(levels):
+            axis = fig.add_subplot(grid[row * len(levels) + j, col])
+            real, candidate = histograms["真实数据", level], histograms[name, level]
+            for (probs, _, count), fill, line in [(real, "#A6A6A6", "#737D86"), (candidate, color, color)]:
+                if count:
+                    axis.stairs(probs, edges, fill=True, facecolor=to_rgba(fill, .35), edgecolor=line, linewidth=.85)
+            axis.set(xlim=(0, 1), ylim=(0, 1.08), xticks=(0, .5, 1), yticks=(0, .5, 1))
+            axis.tick_params(labelsize=7, length=2, labelbottom=j == len(levels) - 1, labelleft=col == 0)
+            axis.grid(axis="y", color="#E5ECF0", linewidth=.45)
+            axis.set_axisbelow(True)
+            if row == rows_count - 1 and j == len(levels) - 1:
+                axis.set_xlabel("Methylation fraction", fontsize=8)
             if j == 0:
-                axis.set_ylabel(f"{plot_name(method)}\nProbability per bin", color=plot_color(method), fontsize=8)
-            if i == len(methods) - 1:
-                axis.set_xlabel("Methylation level", fontsize=8)
-    marginal_legend(figure, methods, 1 - 0.48 / figure.get_figheight())
-    figure.suptitle(f"{detail['展示名称']} | {detail['原region']}\nSingle-region distributions by Subclass",
-                   fontsize=11, weight="bold", y=1.01)
-    figure.text(0.09, 0.015, "Rows: methods. Columns: saved cell types. R = evaluation real; S = synthetic; n counts finite observations.\n"
-                "Shared 30 bins and y-axis; out-of-range values are reported separately.", fontsize=7, color="#555555")
-    source_tables = [pd.DataFrame({"原region": detail["原region"], "细胞类型": level, "方法": name,
-        "分箱左界": edges[:-1], "分箱右界": edges[1:], "概率": probability,
-        "有限值数": count, "越界比例": outside})
-        for (name, level), (probability, outside, count) in histograms.items()]
-    pd.concat(source_tables, ignore_index=True).to_csv(output / "A1_type_histograms.csv", index=False)
-    save_figure(figure, output, "A1_region_by_type")
-
-
-def plot_a1(datasets, rows, methods, regions, output):
-    plot_marginal_regions(datasets, rows, methods, regions, output)
-    plot_region_by_type(datasets, rows, methods, regions, output)
+                axis.set_title(plot_name(name), color=color, weight="bold", fontsize=9)
+            if col == 0:
+                axis.set_ylabel(level.removesuffix(" CTX Glut"), fontsize=8)
+            note = f"n = {real[2]}/{candidate[2]}"
+            if candidate[2] and candidate[1] > 0:
+                note += f"   Out: {candidate[1]:.1%}"
+            axis.text(.97, .94, note, transform=axis.transAxes, va="top", ha="right", fontsize=7,
+                      bbox={"facecolor": "white", "edgecolor": "none", "pad": .7})
+    fig.supylabel("Probability per bin", fontsize=9)
+    handles = [Patch(facecolor=to_rgba(c, .35), edgecolor=c, label=label) for c, label in
+               [("#737D86", "Held-out real"), ("#8D3971", "Synthetic (color by method)")]]
+    fig.legend(handles=handles, loc="outside lower center", ncol=2, fontsize=8, frameon=False)
+    regions.loc[regions["单区域展示"].eq(1)].to_csv(output / "marker_region.csv", index=False)
+    pd.concat(source_tables, ignore_index=True).to_csv(output / "marginal_histograms.csv", index=False)
+    save_figure(fig, output, "marginal_distribution")

@@ -1,4 +1,4 @@
-"""A3 评估指标，沿用原正式定义。"""
+"""细胞来源混合度指标。"""
 import numpy as np
 import pandas as pd
 from sklearn.neighbors import NearestNeighbors

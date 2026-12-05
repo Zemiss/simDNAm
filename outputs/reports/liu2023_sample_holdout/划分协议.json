@@ -1,0 +1,78 @@
+{
+  "状态": "完成",
+  "划分": "整组留出",
+  "留出组": [
+    "10C_190411"
+  ],
+  "训练组": [
+    "10A_190423",
+    "10C_190418",
+    "12B_190314",
+    "12B_190325"
+  ],
+  "每亚类最少训练细胞数": 10,
+  "训练过滤细胞数": 51,
+  "留出过滤细胞数": 35,
+  "排除的留出亚类及细胞数": {
+    "OB-STR-CTX Inh IMN": 5,
+    "DG-PIR Ex IMN": 5,
+    "STR D1 Gaba": 4,
+    "VLMC NN": 4,
+    "CEA-BST Six3 Cyp26b1 Gaba": 4,
+    "STR D2 Gaba": 4,
+    "IT EP-CLA Glut": 4,
+    "ABC NN": 2,
+    "IT AON-TT-DP Glut": 2,
+    "Lamp5 Lhx6 Gaba": 1
+  },
+  "分组字段": "Sample",
+  "原始细胞数": 5930,
+  "质控保留细胞数": 5930,
+  "训练细胞数": 4620,
+  "留出细胞数": 1224,
+  "天然区域数": 272544,
+  "原始缺失比例": 0.19958090836480002,
+  "输入": [
+    {
+      "source_dataset": "GSE213221",
+      "path": "/data/cabins/sccasimp/xb/simscDNAm/Liu-2023_nature/GSE213221/GSE213221.h5ad",
+      "n_cells": 1105,
+      "n_features": 272544,
+      "size": 2424902044,
+      "mtime_ns": 1776788218415878370
+    },
+    {
+      "source_dataset": "GSE215213",
+      "path": "/data/cabins/sccasimp/xb/simscDNAm/Liu-2023_nature/GSE215213/GSE215213.h5ad",
+      "n_cells": 1259,
+      "n_features": 272544,
+      "size": 2760681599,
+      "mtime_ns": 1776788203903991857
+    },
+    {
+      "source_dataset": "GSE215342",
+      "path": "/data/cabins/sccasimp/xb/simscDNAm/Liu-2023_nature/GSE215342/GSE215342.h5ad",
+      "n_cells": 1229,
+      "n_features": 272544,
+      "size": 2695264588,
+      "mtime_ns": 1776788237735733492
+    },
+    {
+      "source_dataset": "GSE230224",
+      "path": "/data/cabins/sccasimp/xb/simscDNAm/Liu-2023_nature/GSE230224/GSE230224.h5ad",
+      "n_cells": 1114,
+      "n_features": 272544,
+      "size": 2444526736,
+      "mtime_ns": 1776788262031561001
+    },
+    {
+      "source_dataset": "GSE230226",
+      "path": "/data/cabins/sccasimp/xb/simscDNAm/Liu-2023_nature/GSE230226/GSE230226.h5ad",
+      "n_cells": 1223,
+      "n_features": 272544,
+      "size": 2682182180,
+      "mtime_ns": 1776788299107317548
+    }
+  ],
+  "输出目录": "/data/cabins/sccasimp/xb/outputs/simscDNAm/liu2023-sample-holdout-j6ylqlr0/prepared"
+}

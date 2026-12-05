@@ -1,4 +1,4 @@
-"""A2：同亚类内天然区域的距离分层共甲基化曲线误差。"""
+"""同亚类内天然区域的距离分层共甲基化曲线误差。"""
 import re
 
 import numpy as np
@@ -7,7 +7,7 @@ import pandas as pd
 from data.evaluation import dense_block, read_labels
 
 
-DISTANCE_ERROR_COLUMN = "A2 距离分层共甲基化误差"
+DISTANCE_ERROR_COLUMN = "距离分层共甲基化误差"
 DISTANCES = ((1, 1), (2, 5), (6, 10), (11, 50), (51, 200), (500, 1000))
 PAIRS_PER_BIN = 3000
 MIN_COMMON_PAIRS = 300
@@ -78,11 +78,14 @@ def pearson_by_pair(values, pairs):
     return scores.clip(-1, 1)
 
 
-def genomic_distance_error(datasets, rows, methods, natural_count, *, seed, excluded_pairs_csv=None):
+def genomic_distance_error(datasets, rows, methods, natural_count, *, seed, excluded_pairs_csv=None,
+                           match_source=True):
     training, heldout = datasets["训练参照"], datasets["真实数据"]
     protocol = {"有效亚类": {}, "未评分亚类": {}, "距离层（kb）": [[a * 10, b * 10] for a, b in DISTANCES],
                 "每层最多区域对数": PAIRS_PER_BIN, "每层最少共同区域对数": MIN_COMMON_PAIRS,
-                "每对最少共同观测细胞数": MIN_JOINT_OBSERVATIONS, "排除的选模区域对数": {}, "分层结果": []}
+                "每对最少共同观测细胞数": MIN_JOINT_OBSERVATIONS, "排除的选模区域对数": {}, "分层结果": [],
+                "参照抽样": "与留出来源配额一致" if match_source else "从训练组按亚类等量抽样",
+                "参照来源配额": {}}
     summary = pd.DataFrame({"方法": methods, DISTANCE_ERROR_COLUMN: np.nan})
     labels = {name: read_labels(datasets[name], rows[name]) for name in ["训练参照", "真实数据", *methods]}
     counts = pd.Series(labels["训练参照"]).value_counts()
@@ -112,14 +115,17 @@ def genomic_distance_error(datasets, rows, methods, natural_count, *, seed, excl
         if any(mask.sum() != n for mask in synthetic_masks.values()):
             protocol["未评分亚类"][name] = "合成与真实留出细胞数不一致"
             continue
-        sources, quotas = np.unique(heldout_source[heldout_mask], return_counts=True)
         training_mask = labels["训练参照"] == name
-        source_pools = [rows["训练参照"][training_mask & (training_source == source)] for source in sources]
+        pool = rows["训练参照"][training_mask]
+        source_pools, quotas = [pool], [n]
+        if match_source:
+            sources, quotas = np.unique(heldout_source[heldout_mask], return_counts=True)
+            source_pools = [pool[training_source[training_mask] == source] for source in sources]
         if any(len(pool) < quota for pool, quota in zip(source_pools, quotas)) or training_mask.sum() - n < 2:
-            protocol["未评分亚类"][name] = "独立真实参照的同来源配额不足"
+            protocol["未评分亚类"][name] = "独立真实参照的同来源配额不足" if match_source else "训练参照细胞数不足"
             continue
         reserved = np.sort(np.concatenate([rng.choice(pool, quota, replace=False) for pool, quota in zip(source_pools, quotas)]))
-        panel_rows = np.setdiff1d(rows["训练参照"][training_mask], reserved)
+        panel_rows = np.setdiff1d(pool, reserved)
 
         eligible = chromosomes > 0
         for start in range(0, natural_count, 2048):
@@ -159,6 +165,8 @@ def genomic_distance_error(datasets, rows, methods, natural_count, *, seed, excl
             continue
 
         protocol["有效亚类"][name] = n
+        sources, counts = np.unique(training.obs["source_dataset"].iloc[reserved].astype(str), return_counts=True)
+        protocol["参照来源配额"][name] = dict(zip(sources.tolist(), counts.tolist()))
         protocol["排除的选模区域对数"][name] = int(blocked.sum())
         curves = {}
         for method, score in coefficients.items():

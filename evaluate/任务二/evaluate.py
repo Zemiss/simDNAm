@@ -18,7 +18,7 @@ from data.evaluation import dense_block, read_labels, select_features
 from data.paths import SERVER, require_environment
 from evaluate.任务二.spike_in import (DMR_EFFECTS, DMR_METRICS, DMR_MINIMUM_OBS, DMR_REPEATS,
                                           differential_methylation, observed_moments)
-from evaluate.plotting import plot_name, plt, save_figure
+from evaluate.任务二.plotting import plot_scores
 from evaluate.runtime import run_evaluation
 
 
@@ -115,34 +115,6 @@ def evaluate_cell_tasks(datasets, rows, labels, selected, output, seed):
     pd.concat(cluster_predictions, ignore_index=True).to_csv(output / "clustering_assignments.csv", index=False)
     pd.concat(type_predictions, ignore_index=True).to_csv(output / "annotation_predictions.csv", index=False)
     return cluster, annotation
-
-
-def plot_scores(summary, dmr, output):
-    names = summary["方法"].tolist()
-    positive = DMR_EFFECTS[1:]
-    recall = dmr.pivot(index="方法", columns="效应大小", values="有方向召回率").loc[names, list(positive)]
-    fdr = dmr.pivot(index="方法", columns="效应大小", values="实测FDR").loc[names, list(DMR_EFFECTS)]
-    fig, axes = plt.subplots(1, 4, sharey=True, figsize=(10, 4.5), layout="constrained",
-                             gridspec_kw={"width_ratios": [1, 3, 4, 1]})
-    panels = [
-        (summary[["ARI"]].to_numpy(), ["ARI"], "Clustering", "Blues"),
-        (recall.to_numpy(), [f"{value:g}" for value in positive], "DMR recall", "Blues"),
-        (fdr.to_numpy(), [f"{value:g}" for value in DMR_EFFECTS], "DMR empirical FDR", "Blues_r"),
-        (summary[["宏平均F1"]].to_numpy(), ["Macro F1"], "Annotation", "Blues"),
-    ]
-    for axis, (values, columns, title, cmap) in zip(axes, panels):
-        lower = min(0, values.min())
-        axis.imshow(values, vmin=lower, vmax=1, cmap=cmap, aspect="auto")
-        axis.set(xticks=np.arange(len(columns)), xticklabels=columns, title=title)
-        for (row, col), value in np.ndenumerate(values):
-            ratio = (value - lower) / (1 - lower)
-            intensity = 1 - ratio if cmap == "Blues_r" else ratio
-            axis.text(col, row, f"{value:.3f}", ha="center", va="center",
-                      color="white" if intensity > 0.6 else "black", fontsize=8)
-    axes[0].set(yticks=np.arange(len(names)), yticklabels=[plot_name(name) for name in names])
-    for axis in axes[1:3]:
-        axis.set_xlabel("Injected effect (SD)")
-    save_figure(fig, output, "downstream_scores")
 
 
 def evaluate(datasets, rows, methods, natural_count, output, config, region_path=None):

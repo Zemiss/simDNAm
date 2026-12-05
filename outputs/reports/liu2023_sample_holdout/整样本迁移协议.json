@@ -1,0 +1,121 @@
+{
+  "状态": "完成",
+  "标签字段": "Subclass",
+  "方法": [
+    "simDNAm",
+    "Independent ZOIB",
+    "PCA-GMM"
+  ],
+  "参照模式": "独立训练真实参照",
+  "配置": {
+    "reference_h5ad": "/data/cabins/sccasimp/xb/outputs/simscDNAm/liu2023-sample-holdout-j6ylqlr0/prepared/TrainingReal.h5ad",
+    "label_key": "Subclass",
+    "seed": 42,
+    "evaluation_cells": null,
+    "a3_top_regions": 50000,
+    "pca_components": 50,
+    "milisi_neighbors": 30,
+    "umap_min_dist": 0.3,
+    "umap_seed": 2022,
+    "spearman_top_regions": 2000,
+    "a1_regions_csv": null,
+    "genome_assembly": "mm10",
+    "read_in_memory": true,
+    "densify_sparse": true,
+    "real_h5ad": "/data/cabins/sccasimp/xb/outputs/simscDNAm/liu2023-sample-holdout-j6ylqlr0/prepared/HeldoutReal.h5ad",
+    "output_dir": "/data/cabins/sccasimp/xb/outputs/simscDNAm/liu2023-sample-holdout-j6ylqlr0/results",
+    "synthetic_h5ad": {
+      "simDNAm": "/data/cabins/sccasimp/xb/outputs/simscDNAm/liu2023-sample-holdout-j6ylqlr0/ablation/42_完整模型.h5ad",
+      "Independent ZOIB": "/data/cabins/sccasimp/xb/outputs/simscDNAm/liu2023-sample-holdout-j6ylqlr0/Independent_ZOIB/data.h5ad",
+      "PCA-GMM": "/data/cabins/sccasimp/xb/outputs/simscDNAm/liu2023-sample-holdout-j6ylqlr0/PCA_GMM/data.h5ad"
+    },
+    "a2_match_source": false,
+    "a2_excluded_pairs_csv": "/prog/cabins/sccasimp/xb/simscDNAm/runs/liu2023-sample-holdout-j6ylqlr0/simDNAm/内部固定区域对.csv",
+    "umap_neighbors": 30
+  },
+  "配置路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/liu2023-sample-holdout-j6ylqlr0/transfer.yaml",
+  "输入文件": [
+    {
+      "路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/liu2023-sample-holdout-j6ylqlr0/Independent_ZOIB/data.h5ad",
+      "字节数": 727487966,
+      "修改时间纳秒": 1796484069409084153
+    },
+    {
+      "路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/liu2023-sample-holdout-j6ylqlr0/PCA_GMM/data.h5ad",
+      "字节数": 1306361969,
+      "修改时间纳秒": 1796484118486128372
+    },
+    {
+      "路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/liu2023-sample-holdout-j6ylqlr0/ablation/42_完整模型.h5ad",
+      "字节数": 765536775,
+      "修改时间纳秒": 1796483884346153734
+    },
+    {
+      "路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/liu2023-sample-holdout-j6ylqlr0/prepared/HeldoutReal.h5ad",
+      "字节数": 295635510,
+      "修改时间纳秒": 1796483079842535740
+    },
+    {
+      "路径": "/data/cabins/sccasimp/xb/outputs/simscDNAm/liu2023-sample-holdout-j6ylqlr0/prepared/TrainingReal.h5ad",
+      "字节数": 1131369559,
+      "修改时间纳秒": 1796483059723337704
+    }
+  ],
+  "Python解释器": "/work/cabins/sccasimp/anaconda3/envs/simscDNAm/bin/python",
+  "依赖版本": {
+    "numpy": "1.26.4",
+    "pandas": "2.2.2",
+    "scipy": "1.13.0",
+    "anndata": "0.10.7",
+    "scikit-learn": "1.3.2",
+    "umap-learn": "0.5.6"
+  },
+  "评估细胞数": 1224,
+  "真实参照细胞数": 4620,
+  "原始区间数": 272544,
+  "指标使用天然区域": true,
+  "配对训练配额": {
+    "Astro-TE NN": 13,
+    "CLA-EPd-CTX Car3 Glut": 83,
+    "L2/3 IT CTX Glut": 272,
+    "L4/5 IT CTX Glut": 224,
+    "L5 ET CTX Glut": 24,
+    "L5 IT CTX Glut": 34,
+    "L5 NP CTX Glut": 23,
+    "L5/6 IT TPE-ENT Glut": 7,
+    "L6 CT CTX Glut": 264,
+    "L6 IT CTX Glut": 94,
+    "L6b CTX Glut": 27,
+    "Lamp5 Gaba": 24,
+    "Microglia NN": 12,
+    "OPC NN": 10,
+    "Oligo NN": 57,
+    "Peri NN": 1,
+    "Pvalb Gaba": 24,
+    "Sncg Gaba": 5,
+    "Sst Gaba": 23,
+    "Vip Gaba": 3
+  },
+  "重复抽样种子": [
+    42,
+    43,
+    44
+  ],
+  "每次训练细胞数": 1224,
+  "评估设计": "共同的真实训练参照选区、缩放和 PCA；等量真实或合成细胞拟合分类器；只预测真实留出",
+  "PCA维数": 50,
+  "近邻数": 30,
+  "输入文件大小及修改时间未变": true,
+  "输出目录": "/data/cabins/sccasimp/xb/outputs/simscDNAm/liu2023-sample-holdout-j6ylqlr0/results/cell_type_transfer",
+  "输出文件": [
+    "input_diagnostics.csv",
+    "run_summary.json",
+    "selected_cells.csv",
+    "summary.csv",
+    "分类器训练细胞.csv",
+    "真实留出预测.csv",
+    "训练参照区域.csv",
+    "逐亚类指标.csv",
+    "逐种子指标.csv"
+  ]
+}
