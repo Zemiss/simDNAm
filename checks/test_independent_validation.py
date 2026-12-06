@@ -4,7 +4,33 @@ import pandas as pd
 import pytest
 
 from data.preprocessing import prepare_dataset
-from evaluate.任务一.A2.genomic_distance import DISTANCE_ERROR_COLUMN, genomic_distance_error
+from evaluate.任务一.A2.chromosome_bootstrap import summarize_pair_details
+from evaluate.任务一.A2.genomic_distance import DISTANCE_ERROR_COLUMN, autosome_grid, genomic_distance_error
+
+
+def test_autosome_count_controls_human_windows():
+    axis = ['chr19_1_10000', 'chr22_10001_20000', 'chr23_1_10000', 'chrX_1_10000', 'chr22_1_5000']
+    grid, chromosomes, positions = autosome_grid(axis, 22)
+    assert chromosomes.tolist() == [19, 22, 0, 0, 0]
+    assert positions[1] == 1 and grid[22, 1] == 1
+    assert autosome_grid(axis, 19)[1].tolist() == [19, 0, 0, 0, 0]
+
+
+def test_chromosome_bootstrap_keeps_matched_pairs_and_pair_weighted_profiles():
+    pairs = []
+    for distance in range(6):
+        for chromosome, count, offset in ((1, 2, .2), (2, 1, .5)):
+            background = .1 if distance == 5 else 0.
+            for _ in range(count):
+                pairs.append(('Subclass', distance, chromosome, background, background,
+                              background + (offset if distance < 5 else 0.)))
+    data = pd.DataFrame(pairs, columns=['subclass', 'distance_bin', 'chromosome', '真实留出', 'simDNAm', 'baseline'])
+    points, curves, _, contrasts = summarize_pair_details([data], ['simDNAm', 'baseline'], autosomes=2, repeats=3000)
+    assert np.isclose(points.set_index('method').at['baseline', 'curve_mae'], .3)
+    assert curves['n_pairs'].eq(3).all()
+    assert np.isclose(contrasts.at[0, 'lower_2_5pct'], .2)
+    assert np.isclose(contrasts.at[0, 'upper_97_5pct'], .5)
+    assert contrasts.at[0, 'fraction_simDNAm_lower'] == 1.
 
 
 def make_data(values, labels, prefix, **metadata):

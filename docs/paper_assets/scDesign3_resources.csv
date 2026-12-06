@@ -1,0 +1,5 @@
+windows,status,wall_seconds,fit_draw_seconds,peak_rss_mib,cores,one_dense_float64_matrix_gib
+4096,finished,277.8,234.486,4953.46484375,1.0,0.125
+16384,time limit,900.9,,27956.43359375,1.0,2.0
+65536,not run,,,,,32.0
+272544,not run,,,,,553.4308547973633

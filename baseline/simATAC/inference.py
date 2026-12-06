@@ -418,13 +418,13 @@ def run(training_path, target_obs_path, output_dir, seed=42, reference_path=None
         minimum, maximum, observed = math.inf, -math.inf, 0
         for start in range(0, item.n_obs, ROW_BLOCK):
             block = dense32(item.X[start:start + ROW_BLOCK])
-            if np.isinf(block).any() or (METHOD != "FittedMarginal" and not np.isfinite(block).all()):
+            if not np.isfinite(block).all():
                 raise AssertionError("生成结果含无效数值")
             finite = block[np.isfinite(block)]
             if finite.size:
                 minimum, maximum = min(minimum, float(finite.min())), max(maximum, float(finite.max()))
                 observed += int(finite.size)
-        if not observed or minimum < 0 or (METHOD == "FittedMarginal" and maximum > 1):
+        if not observed or minimum < 0:
             raise AssertionError("生成结果的数值范围不正确")
     finally:
         close_backed(item)

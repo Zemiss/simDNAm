@@ -10,7 +10,7 @@
 | `model/src/` | 双头模型、训练、生成、缺失掩码和旧版对齐模型兼容 |
 | `model/script/` | [train.py](model/script/train.py)、[inference.py](model/script/inference.py)：训练和独立推理命令行入口 |
 | `simDNAm/` | 四状态 Perceiver 模型、训练和生成 Notebook |
-| `baseline/` | FittedMarginal、Independent ZOIB、PCA-GMM、simATAC、simCAS、Standard VAE、Standard Latent Diffusion |
+| `baseline/` | Independent ZOIB、PCA-GMM、simATAC、simCAS、Standard VAE、Standard Latent Diffusion |
 | `evaluate/任务一/` | 生成保真性评估，包括 [A1 边缘分布](evaluate/任务一/A1/evaluate.py)、[A2 共甲基化](evaluate/任务一/A2/evaluate.py)、[A3 群体结构](evaluate/任务一/A3/evaluate.py)和[联合评估](evaluate/任务一/benchmark/evaluate.py) |
 | `evaluate/任务二/` | [下游分析](evaluate/任务二/evaluate.py)，包括无监督聚类、差异甲基化识别和细胞类型识别 |
 | `evaluate/任务三/` | 计算效率与可扩展性，包括图 6 的训练、[生成](evaluate/任务三/simdnam.py)、低秩 Copula 和保真性对照 |
@@ -27,7 +27,6 @@ python -m pip install -r requirements.txt
 python -m data.prepare --dataset liu2023/full
 python -m model.script.train --dataset liu2023/full
 
-python -m baseline.FittedMarginal.inference --dataset liu2023/full
 python -m baseline.simATAC.inference --dataset liu2023/full
 python -m baseline.simCAS.inference --dataset liu2023/full
 python -m baseline.Independent_ZOIB.inference --dataset liu2023/full

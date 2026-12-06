@@ -1,0 +1,282 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1512" height="876" viewBox="0 0 1512 876"
+     role="img" aria-labelledby="title description">
+  <title id="title">simDNAm architecture, stages 1 and 2</title>
+  <desc id="description">Bottom-up view of the four-state Perceiver VAE and the subclass-conditioned latent diffusion model. The frozen VAE encoder supplies Gaussian posterior parameters to the DiT. An inset expands one of the two adaLN-Zero blocks. A separate sampling path shows 50-step DDIM and restoration of the latent scale.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 8 4 0 8Z" fill="#46515e"/>
+    </marker>
+    <marker id="condition-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 8 4 0 8Z" fill="#75678c"/>
+    </marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #192634; }
+      .stage { font-size: 16px; font-weight: bold; letter-spacing: 1.35px; fill: #536274; }
+      .heading { font-size: 28px; font-weight: bold; }
+      .section { font-size: 17px; font-weight: bold; }
+      .label { font-size: 17px; font-weight: bold; }
+      .detail { font-size: 15px; fill: #364658; }
+      .inset-label { font-size: 14.5px; font-weight: bold; }
+      .inset-detail { font-size: 14px; fill: #364658; }
+      .note { font-size: 14px; font-weight: bold; fill: #4b5c70; }
+      .frame { fill: #fcfdfe; stroke: #a9b5c2; stroke-width: 1.2; }
+      .encoder { fill: #edf2f8; stroke: #a3b4c7; }
+      .decoder { fill: #f0f4eb; stroke: #a6b49c; }
+      .transformer { fill: #f0edf6; stroke: #b6aac9; }
+      .sampling { fill: #f4f6f8; stroke: #b5bfcb; }
+      .inset { fill: #f8f6fb; stroke: #9b8daf; stroke-width: 1.2; stroke-dasharray: 6 4; }
+      .node { stroke-width: 1.15; }
+      .blue { fill: #dae8f5; stroke: #809ab6; }
+      .green { fill: #e3eddc; stroke: #8a9f80; }
+      .lilac { fill: #e9e1f4; stroke: #a293b8; }
+      .gold { fill: #f7e9d3; stroke: #b89b72; }
+      .rose { fill: #f5e5e6; stroke: #ba969c; }
+      .white { fill: #ffffff; stroke: #9ca9b8; }
+      .wire, .flow, .condition, .callout {
+        fill: none; stroke-linejoin: round; stroke-linecap: round;
+      }
+      .wire, .flow { stroke: #46515e; stroke-width: 1.55; }
+      .flow { marker-end: url(#arrow); }
+      .condition { stroke: #75678c; stroke-width: 1.35; marker-end: url(#condition-arrow); }
+      .callout { stroke: #9b8daf; stroke-width: 1.25; stroke-dasharray: 5 4; }
+      .target { stroke-dasharray: 4 4; stroke-width: 1.25; }
+    </style>
+  </defs>
+  <rect width="1512" height="876" fill="#ffffff"/>
+
+  <g id="stage-1">
+    <text class="stage" x="28" y="30">STAGE 1</text>
+    <text class="heading" x="28" y="63">Four-state Perceiver VAE</text>
+    <rect class="frame" x="28" y="81" width="585" height="768" rx="16"/>
+    <rect class="decoder" x="52" y="170" width="537" height="214" rx="13"/>
+    <rect class="encoder" x="52" y="544" width="537" height="211" rx="13"/>
+
+    <g id="vae-flow" class="flow">
+      <path d="M205 779V736"/>
+      <path d="M205 689V668"/>
+      <path d="M205 623V603"/>
+      <path d="M205 557V526"/>
+      <path d="M205 479V456"/>
+      <path d="M205 405V373"/>
+      <path d="M205 330V313"/>
+      <path d="M205 266V257H185V249"/>
+      <path d="M205 257H444V249"/>
+      <path d="M185 204V153"/>
+      <path d="M444 204V153"/>
+    </g>
+    <path class="flow target" d="M72 502H41V125H52"/>
+    <path class="condition" d="M364 645H339"/>
+    <path class="condition" d="M364 351H339"/>
+
+    <g id="methylation-input">
+      <rect class="node gold" x="72" y="779" width="266" height="48" rx="7"/>
+      <g stroke="#9d825f" stroke-width="1">
+        <rect x="87" y="795" width="11" height="11" rx="2" fill="#c5a477"/>
+        <rect x="101" y="795" width="11" height="11" rx="2" fill="#f9f4eb"/>
+        <rect x="115" y="795" width="11" height="11" rx="2" fill="#e3c89f"/>
+        <rect x="129" y="795" width="11" height="11" rx="2" fill="#f9f4eb" stroke-dasharray="2 2"/>
+      </g>
+      <text class="label" x="153" y="800">Methylation + mask</text>
+      <text class="detail" x="153" y="818">Observed Y = 1 − X</text>
+    </g>
+    <g id="perceiver-encoder" text-anchor="middle">
+      <text class="section" x="466" y="571">Perceiver encoder</text>
+      <rect class="node blue" x="72" y="689" width="266" height="46" rx="7"/>
+      <text class="label" x="205" y="709">Value and mask projections</text>
+      <text class="detail" x="205" y="727">256 regions per block · add block IDs</text>
+      <rect class="node blue" x="72" y="623" width="266" height="44" rx="7"/>
+      <text class="label" x="205" y="650">Latent-to-block cross-attention</text>
+      <rect class="node lilac" x="364" y="623" width="205" height="44" rx="7"/>
+      <text class="label" x="466.5" y="642">Learned latent queries</text>
+      <text class="detail" x="466.5" y="660">+ Subclass embedding</text>
+      <rect class="node blue" x="72" y="557" width="266" height="45" rx="7"/>
+      <text class="label" x="205" y="585">Latent self-attention</text>
+    </g>
+    <g id="posterior" text-anchor="middle">
+      <rect class="node lilac" x="72" y="479" width="266" height="46" rx="7"/>
+      <text class="label" x="205" y="499">Gaussian posterior</text>
+      <text class="detail" x="205" y="517">Mean μ and log variance log σ²</text>
+      <rect class="node lilac" x="72" y="405" width="266" height="50" rx="7"/>
+      <text class="label" x="205" y="427">Posterior latent tokens</text>
+      <text class="detail" x="205" y="446">Reparameterized sample · 8 × 64</text>
+    </g>
+    <g id="perceiver-decoder" text-anchor="middle">
+      <text class="section" x="314.5" y="193">Perceiver decoder</text>
+      <rect class="node green" x="72" y="330" width="266" height="42" rx="7"/>
+      <text class="label" x="205" y="348">Region cross-attention</text>
+      <text class="detail" x="205" y="365">Context: projected latent + Subclass</text>
+      <rect class="node lilac" x="364" y="330" width="205" height="42" rx="7"/>
+      <text class="label" x="466.5" y="348">Region queries</text>
+      <text class="detail" x="466.5" y="365">Region + Subclass</text>
+      <rect class="node green" x="72" y="266" width="266" height="46" rx="7"/>
+      <text class="label" x="205" y="286">Region-level parameters</text>
+      <text class="detail" x="205" y="304">Linear head + Subclass–region bias</text>
+      <rect class="node green" x="72" y="204" width="226" height="44" rx="7"/>
+      <text class="label" x="185" y="223">Four-state logits</text>
+      <text class="detail" x="185" y="241">Missing · 0 · 1 · (0, 1)</text>
+      <rect class="node green" x="321" y="204" width="246" height="44" rx="7"/>
+      <text class="label" x="444" y="223">Beta shape parameters</text>
+      <text class="detail" x="444" y="241">Softplus → α, β for continuous Y</text>
+    </g>
+    <g id="vae-training-objective" text-anchor="middle">
+      <rect class="node rose" x="52" y="98" width="537" height="54" rx="8"/>
+      <text class="label" x="320.5" y="120">VAE training loss</text>
+      <text class="detail" x="320.5" y="140">Categorical NLL + continuous-only Beta NLL + weighted KL</text>
+    </g>
+  </g>
+
+  <g id="stage-2">
+    <text class="stage" x="667" y="30">STAGE 2</text>
+    <text class="heading" x="667" y="63">DiT conditional latent diffusion</text>
+    <rect class="frame" x="667" y="81" width="817" height="768" rx="16"/>
+    <rect class="transformer" x="692" y="158" width="315" height="210" rx="13"/>
+    <rect class="inset" x="1036" y="157" width="422" height="418" rx="13"/>
+    <rect class="sampling" x="692" y="619" width="766" height="208" rx="13"/>
+
+    <g id="diffusion-training">
+      <g class="flow">
+        <path d="M849 528V510"/>
+        <path d="M849 460V442"/>
+        <path d="M849 387V356"/>
+        <path d="M849 311V281"/>
+        <path d="M849 238V214"/>
+        <path d="M849 172V150"/>
+      </g>
+      <path class="flow target" d="M698 414H681V124H698"/>
+      <path class="callout" d="M1000 242 1038 165 M1000 276 1038 567"/>
+      <g text-anchor="middle">
+        <rect class="node lilac" x="698" y="528" width="302" height="47" rx="7"/>
+        <text class="label" x="849" y="549">Cached posterior parameters</text>
+        <text class="detail" x="849" y="567">μ and log σ² per latent token</text>
+        <rect class="node lilac" x="698" y="460" width="302" height="49" rx="7"/>
+        <text class="label" x="849" y="481">Posterior sample + standardization</text>
+        <text class="detail" x="849" y="499">Training-set latent statistics</text>
+        <rect class="node gold" x="698" y="387" width="302" height="54" rx="7"/>
+        <text class="label" x="849" y="410">Cosine forward diffusion</text>
+        <text class="detail" x="849" y="430">1,000-step schedule · Gaussian noise</text>
+        <rect class="node lilac" x="698" y="311" width="302" height="44" rx="7"/>
+        <text class="label" x="849" y="330">Token projection</text>
+        <text class="detail" x="849" y="347">+ learned token positions</text>
+        <rect class="node lilac" x="698" y="238" width="302" height="42" rx="7"/>
+        <text class="label" x="849" y="256">adaLN-Zero block ×2</text>
+        <text class="detail" x="849" y="273">Conditioned on timestep + Subclass</text>
+        <rect class="node lilac" x="698" y="172" width="302" height="41" rx="7"/>
+        <text class="label" x="849" y="190">Predicted velocity</text>
+        <text class="detail" x="849" y="207">LayerNorm + linear projection</text>
+        <rect class="node rose" x="698" y="98" width="302" height="51" rx="7"/>
+        <text class="label" x="849" y="119">DiT training loss</text>
+        <text class="detail" x="849" y="138">MSE between predicted and target velocity</text>
+      </g>
+    </g>
+
+    <g id="adaln-zero-inset">
+      <text class="section" x="1440" y="184" text-anchor="end">Expanded adaLN-Zero block</text>
+      <g class="flow">
+        <path d="M1142 545V514"/>
+        <path d="M1142 485V470"/>
+        <path d="M1142 440V426"/>
+        <path d="M1142 396V388"/>
+        <path d="M1142 366V356"/>
+        <path d="M1142 327V311"/>
+        <path d="M1142 282V265"/>
+        <path d="M1142 237V230"/>
+        <path d="M1142 208V198"/>
+        <path d="M1142 530H1050V377H1131"/>
+        <path d="M1142 362H1050V219H1131"/>
+      </g>
+      <circle cx="1142" cy="530" r="2.7" fill="#46515e"/>
+      <circle cx="1142" cy="362" r="2.7" fill="#46515e"/>
+      <g class="condition">
+        <path d="M1287 524V505H1329"/>
+        <path d="M1394 524V505H1351"/>
+        <path d="M1340 494V480"/>
+        <path d="M1340 452V435"/>
+        <path d="M1340 444H1450V251H1441"/>
+        <path d="M1241 410H1222"/>
+        <path d="M1241 425H1231V499H1222"/>
+        <path d="M1241 251H1222"/>
+        <path d="M1241 266H1231V341H1222"/>
+      </g>
+      <circle cx="1340" cy="444" r="2.5" fill="#75678c"/>
+      <g text-anchor="middle">
+        <text class="inset-detail" x="1142" y="193">Output tokens</text>
+        <circle class="node white" cx="1142" cy="219" r="10"/>
+        <path class="wire" d="M1138 219H1146 M1142 215V223"/>
+        <rect class="node gold" x="1063" y="237" width="158" height="27" rx="5"/>
+        <text class="inset-label" x="1142" y="256">MLP gate</text>
+        <rect class="node green" x="1063" y="282" width="158" height="28" rx="5"/>
+        <text class="inset-label" x="1142" y="301">GELU MLP</text>
+        <rect class="node blue" x="1063" y="327" width="158" height="28" rx="5"/>
+        <text class="inset-label" x="1142" y="346">Adaptive LayerNorm</text>
+        <circle class="node white" cx="1142" cy="377" r="10"/>
+        <path class="wire" d="M1138 377H1146 M1142 373V381"/>
+        <rect class="node gold" x="1063" y="396" width="158" height="29" rx="5"/>
+        <text class="inset-label" x="1142" y="416">Attention gate</text>
+        <rect class="node green" x="1063" y="440" width="158" height="29" rx="5"/>
+        <text class="inset-label" x="1142" y="460">4-head self-attention</text>
+        <rect class="node blue" x="1063" y="485" width="158" height="28" rx="5"/>
+        <text class="inset-label" x="1142" y="504">Adaptive LayerNorm</text>
+        <g fill="#ffffff" stroke="#a293b8" stroke-width="1">
+          <rect x="1088" y="545" width="108" height="19" rx="4"/>
+          <circle cx="1100" cy="554.5" r="3.4"/>
+          <circle cx="1112" cy="554.5" r="3.4"/>
+          <circle cx="1124" cy="554.5" r="3.4"/>
+          <circle cx="1136" cy="554.5" r="3.4"/>
+          <circle cx="1148" cy="554.5" r="3.4"/>
+          <circle cx="1160" cy="554.5" r="3.4"/>
+          <circle cx="1172" cy="554.5" r="3.4"/>
+          <circle cx="1184" cy="554.5" r="3.4"/>
+        </g>
+
+        <rect class="node lilac" x="1241" y="226" width="199" height="48" rx="6"/>
+        <text class="inset-label" x="1340.5" y="246">MLP modulation</text>
+        <text class="inset-detail" x="1340.5" y="265">Shift · scale · gate</text>
+        <rect class="node lilac" x="1241" y="384" width="199" height="50" rx="6"/>
+        <text class="inset-label" x="1340.5" y="405">Attention modulation</text>
+        <text class="inset-detail" x="1340.5" y="424">Shift · scale · gate</text>
+        <rect class="node lilac" x="1241" y="452" width="199" height="27" rx="5"/>
+        <text class="inset-label" x="1340.5" y="471">SiLU + zero-init projection</text>
+        <circle class="node lilac" cx="1340" cy="505" r="10"/>
+        <path d="M1336 505H1344 M1340 501V509" fill="none" stroke="#75678c" stroke-width="1.5"/>
+        <rect class="node white" x="1237" y="524" width="101" height="39" rx="5"/>
+        <text class="inset-detail" x="1287.5" y="540">Sinusoidal</text>
+        <text class="inset-detail" x="1287.5" y="556">time encoding</text>
+        <rect class="node white" x="1343" y="524" width="101" height="39" rx="5"/>
+        <text class="inset-detail" x="1393.5" y="540">Subclass</text>
+        <text class="inset-detail" x="1393.5" y="556">embedding</text>
+      </g>
+    </g>
+
+    <g id="ddim-sampling">
+      <text class="section" x="712" y="649">DDIM sampling</text>
+      <text class="detail" x="712" y="671">Generation with the trained DiT</text>
+      <g class="flow">
+        <path d="M856 720H878"/>
+        <path d="M1064 720H1085"/>
+        <path d="M1254 720H1276"/>
+      </g>
+      <path class="condition" d="M971.5 772V748"/>
+      <g text-anchor="middle">
+        <rect class="node white" x="711" y="693" width="145" height="54" rx="7"/>
+        <text class="label" x="783.5" y="716">Gaussian noise</text>
+        <text class="detail" x="783.5" y="736">8 × 64 tokens</text>
+        <rect class="node gold" x="879" y="693" width="185" height="54" rx="7"/>
+        <text class="label" x="971.5" y="716">50-step DDIM</text>
+        <text class="detail" x="971.5" y="736">DiT velocity at each step</text>
+        <rect class="node lilac" x="1086" y="693" width="168" height="54" rx="7"/>
+        <text class="label" x="1170" y="716">Latent rescaling</text>
+        <text class="detail" x="1170" y="736">Using training statistics</text>
+        <rect class="node green" x="1277" y="693" width="166" height="54" rx="7"/>
+        <text class="label" x="1360" y="716">Generated tokens</text>
+        <text class="detail" x="1360" y="736">For VAE decoding</text>
+        <rect class="node lilac" x="897" y="772" width="149" height="34" rx="6"/>
+        <text class="detail" x="971.5" y="794">Target Subclass</text>
+      </g>
+    </g>
+  </g>
+
+  <g id="frozen-vae-handoff">
+    <path class="flow" d="M338 502H641V551.5H698"/>
+    <text class="note" x="600" y="492" text-anchor="end">Frozen VAE encoder</text>
+  </g>
+</svg>

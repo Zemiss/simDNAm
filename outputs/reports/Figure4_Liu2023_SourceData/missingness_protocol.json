@@ -30,7 +30,6 @@
     "真实留出": "/home/sccasimp/data/xb/outputs/simscDNAm/min10-natural/preprocessing/liu2023/full/HeldoutReal.h5ad",
     "simscDNAm": "/home/sccasimp/data/xb/outputs/simscDNAm/liu2023-natural-release/baselines/simscDNAm/data.h5ad",
     "simDNAm": "/home/sccasimp/data/xb/outputs/simscDNAm/simDNAm/liu2023/natural/simDNAm.h5ad",
-    "FittedMarginal": "/home/sccasimp/data/xb/outputs/simscDNAm/liu2023-natural-release/baselines/FittedMarginal/data.h5ad",
     "Independent_ZOIB": "/home/sccasimp/data/xb/outputs/simscDNAm/liu2023-natural-release/baselines/Independent_ZOIB/data.h5ad",
     "PCA_GMM": "/home/sccasimp/data/xb/outputs/simscDNAm/liu2023-natural-release/baselines/PCA_GMM/data.h5ad",
     "simATAC": "/home/sccasimp/data/xb/outputs/simscDNAm/liu2023-natural-release/baselines/simATAC/data.h5ad",

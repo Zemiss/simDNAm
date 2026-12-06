@@ -1,0 +1,2 @@
+windows,input,scDesign3_version,cpu_threads,drawn_cells,matched_cells,fit_draw_seconds,wall_seconds,peak_rss_mib
+2048,binary threshold at 0.5,1.8.0,1,2600,1169,120.241,134.73,3510.58203125

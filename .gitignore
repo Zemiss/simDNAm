@@ -17,7 +17,10 @@
 !/outputs/reports/Figure6_simDNAm/Figure6_图注.md
 !/outputs/reports/Figure6_simDNAm/Figure6_Liu2023_SourceData.zip
 !/outputs/reports/liu2023_downstream/
+!/outputs/reports/dmr_independent_validation/
 !/outputs/reports/liu2023_genomic_distance_validation/
+!/outputs/reports/liu2021_genomic_distance_validation/
+!/outputs/reports/tian2023_distance_sensitivity/
 !/outputs/reports/liu2023_simDNAm_ablation/
 !/outputs/reports/liu2023_sample_holdout/
 !/outputs/reports/liu2023_sample_holdout/README.md
@@ -29,11 +32,14 @@
 !/outputs/reports/liu2023_downstream/figures/
 /outputs/reports/liu2023_downstream/figures/*
 !/outputs/reports/liu2023_downstream/figures/downstream_scores.pdf
+!/outputs/reports/liu2023_downstream/figures/downstream_scores.png
 !/outputs/reports/liu2023_downstream/figures/downstream_dmr_fdr.pdf
 !/outputs/figures/
 /outputs/figures/*
 !/outputs/figures/Figure2_Liu2023_Motivation.pdf
+!/outputs/figures/Figure2_Liu2023_Motivation.png
 !/outputs/figures/Figure4_Liu2023_Fidelity.pdf
+!/outputs/figures/Figure4_Liu2023_Fidelity.png
 !/outputs/figures/Figure4d_RareSubclass_AllMethods.png
 !/outputs/figures/Figure4d_RareSubclass_simDNAm.png
 !/outputs/figures/Figure5_Liu2023_Downstream_Utility.pdf

@@ -4,7 +4,6 @@ reference_h5ad: ../outputs/min10-natural/preprocessing/liu2023/full/TrainingReal
 synthetic_h5ad:
   simscDNAm: ../outputs/liu2023-natural-release/baselines/simscDNAm/data.h5ad
   simDNAm: ../outputs/simDNAm/liu2023/natural/simDNAm.h5ad
-  FittedMarginal: ../outputs/liu2023-natural-release/baselines/FittedMarginal/data.h5ad
   Independent_ZOIB: ../outputs/liu2023-natural-release/baselines/Independent_ZOIB/data.h5ad
   PCA_GMM: ../outputs/liu2023-natural-release/baselines/PCA_GMM/data.h5ad
   simATAC: ../outputs/liu2023-natural-release/baselines/simATAC/data.h5ad
@@ -15,7 +14,7 @@ output_dir: ../outputs/evaluate2.0/liu2023/full
 a1_regions_csv: 任务一/A1/marker_region_rasgrf2.csv
 a2_excluded_pairs_csv: ../simDNAm/内部固定区域对.csv
 # 论文两张分布图中的方法；得分仍覆盖全部输入。
-distribution_plot_methods: [simDNAm, FittedMarginal, Independent_ZOIB, PCA_GMM, simATAC, simCAS, Standard_VAE, Standard_Latent_Diffusion]
+distribution_plot_methods: [simDNAm, Independent_ZOIB, PCA_GMM, simATAC, simCAS, Standard_VAE, Standard_Latent_Diffusion]
 genome_assembly: mm10
 umap_neighbors: 30
 umap_min_dist: 0.3

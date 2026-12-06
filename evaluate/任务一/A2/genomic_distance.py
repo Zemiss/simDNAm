@@ -15,22 +15,26 @@ MIN_CELLS = 100
 MIN_JOINT_OBSERVATIONS = 30
 
 
-def mouse_autosome_grid(axis):
-    """仅匹配 mm10 常染色体上对齐的 10 kb 窗口。"""
-    grid = np.full((20, 25000), -1, dtype=np.int32)
+def autosome_grid(axis, autosome_count):
+    """匹配常染色体上对齐的 10 kb 窗口。"""
+    grid = np.full((autosome_count + 1, 25000), -1, dtype=np.int32)
     chromosomes = np.zeros(len(axis), dtype=np.int32)
     positions = np.zeros(len(axis), dtype=np.int32)
-    pattern = re.compile(r"chr([1-9]|1[0-9])_(\d+)_(\d+)")
+    pattern = re.compile(r"chr([1-9]\d*)_(\d+)_(\d+)")
     for index, name in enumerate(axis):
         match = pattern.fullmatch(name)
         if match is None:
             continue
         chromosome, start, end = map(int, match.groups())
         position, offset = divmod(start - 1, 10000)
-        if end - start == 9999 and offset == 0 and 0 <= position < grid.shape[1]:
+        if chromosome <= autosome_count and end - start == 9999 and offset == 0 and 0 <= position < grid.shape[1]:
             chromosomes[index], positions[index] = chromosome, position
             grid[chromosome, position] = index
     return grid, chromosomes, positions
+
+
+def mouse_autosome_grid(axis):
+    return autosome_grid(axis, 19)
 
 
 def sample_distance_pairs(eligible, grid, chromosomes, positions, rng):
@@ -79,25 +83,25 @@ def pearson_by_pair(values, pairs):
 
 
 def genomic_distance_error(datasets, rows, methods, natural_count, *, seed, excluded_pairs_csv=None,
-                           match_source=True):
+                           match_source=True, min_cells=MIN_CELLS, autosome_count=19, pair_details=None):
     training, heldout = datasets["训练参照"], datasets["真实数据"]
     protocol = {"有效亚类": {}, "未评分亚类": {}, "距离层（kb）": [[a * 10, b * 10] for a, b in DISTANCES],
                 "每层最多区域对数": PAIRS_PER_BIN, "每层最少共同区域对数": MIN_COMMON_PAIRS,
                 "每对最少共同观测细胞数": MIN_JOINT_OBSERVATIONS, "排除的选模区域对数": {}, "分层结果": [],
                 "参照抽样": "与留出来源配额一致" if match_source else "从训练组按亚类等量抽样",
-                "参照来源配额": {}}
+                "参照来源配额": {}, "最少留出细胞数": min_cells, "常染色体数": autosome_count}
     summary = pd.DataFrame({"方法": methods, DISTANCE_ERROR_COLUMN: np.nan})
     labels = {name: read_labels(datasets[name], rows[name]) for name in ["训练参照", "真实数据", *methods]}
     counts = pd.Series(labels["训练参照"]).value_counts()
     ranked = sorted(counts.index, key=lambda name: (-counts[name], name))
-    classes = [name for name in ranked if (labels["真实数据"] == name).sum() >= MIN_CELLS][:3]
+    classes = [name for name in ranked if (labels["真实数据"] == name).sum() >= min_cells][:3]
     if not classes or training is heldout or any("source_dataset" not in item.obs for item in (training, heldout)):
-        protocol["未评分原因"] = "缺少可独立分样的真实训练参照、来源标签或至少 100 个留出细胞的亚类"
+        protocol["未评分原因"] = f"缺少可独立分样的真实训练参照、来源标签或至少 {min_cells} 个留出细胞的亚类"
         return summary, protocol
 
     rng = np.random.default_rng(seed)
     axis = training.var_names[:natural_count]
-    grid, chromosomes, positions = mouse_autosome_grid(axis)
+    grid, chromosomes, positions = autosome_grid(axis, autosome_count)
     excluded = np.empty(0, dtype=np.int64)
     if excluded_pairs_csv is not None:
         tuning = pd.read_csv(excluded_pairs_csv, usecols=["区域1", "区域2"])
@@ -163,6 +167,15 @@ def genomic_distance_error(datasets, rows, methods, natural_count, *, seed, excl
         if min(common_counts) < MIN_COMMON_PAIRS:
             protocol["未评分亚类"][name] = "至少一个距离层的共同有效区域对不足"
             continue
+
+        if pair_details is not None:
+            distance_bin = np.repeat(np.arange(len(panels)), [len(panel) for panel in panels])
+            pair_details.append(pd.DataFrame({
+                "subclass": name, "distance_bin": distance_bin[common],
+                "chromosome": chromosomes[pairs[common, 0]],
+                "left": axis[pairs[common, 0]], "right": axis[pairs[common, 1]],
+                **{method: score[common] for method, score in coefficients.items()},
+            }))
 
         protocol["有效亚类"][name] = n
         sources, counts = np.unique(training.obs["source_dataset"].iloc[reserved].astype(str), return_counts=True)

@@ -269,37 +269,6 @@
     },
     {
       "数据集": "liu2021/GSE130553",
-      "方法": "FittedMarginal",
-      "状态": "完成",
-      "开始": "2026-11-29T17:59:16.238619+08:00",
-      "设备": "CPU",
-      "命令": [
-        "/work/cabins/sccasimp/anaconda3/envs/simscDNAm/bin/python",
-        "-u",
-        "-m",
-        "baseline.FittedMarginal.inference",
-        "--dataset",
-        "liu2021/GSE130553",
-        "--training",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/GSE130553/data/TrainingReal.h5ad",
-        "--target",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/GSE130553/data/HeldoutReal.h5ad",
-        "--output",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/GSE130553/FittedMarginal"
-      ],
-      "日志": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/GSE130553/logs/FittedMarginal.log",
-      "形状": [
-        224,
-        272544
-      ],
-      "有限元素数": 49059486,
-      "最小值": 0.0,
-      "最大值": 1.0,
-      "生成矩阵": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/GSE130553/FittedMarginal/data.h5ad",
-      "结束": "2026-11-29T17:59:50.025545+08:00"
-    },
-    {
-      "数据集": "liu2021/GSE130553",
       "方法": "Independent_ZOIB",
       "状态": "完成",
       "开始": "2026-11-29T17:59:18.095966+08:00",
@@ -551,37 +520,6 @@
       "生成矩阵": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/GSE131354/simscDNAm/work/liu2021/GSE131354/simscDNAm/data.h5ad",
       "通过内部验收": false,
       "结束": "2026-11-29T18:00:46.705631+08:00"
-    },
-    {
-      "数据集": "liu2021/GSE131354",
-      "方法": "FittedMarginal",
-      "状态": "完成",
-      "开始": "2026-11-29T17:59:06.534137+08:00",
-      "设备": "CPU",
-      "命令": [
-        "/work/cabins/sccasimp/anaconda3/envs/simscDNAm/bin/python",
-        "-u",
-        "-m",
-        "baseline.FittedMarginal.inference",
-        "--dataset",
-        "liu2021/GSE131354",
-        "--training",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/GSE131354/data/TrainingReal.h5ad",
-        "--target",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/GSE131354/data/HeldoutReal.h5ad",
-        "--output",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/GSE131354/FittedMarginal"
-      ],
-      "日志": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/GSE131354/logs/FittedMarginal.log",
-      "形状": [
-        37,
-        272544
-      ],
-      "有限元素数": 8612625,
-      "最小值": 0.0,
-      "最大值": 1.0,
-      "生成矩阵": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/GSE131354/FittedMarginal/data.h5ad",
-      "结束": "2026-11-29T17:59:16.237903+08:00"
     },
     {
       "数据集": "liu2021/GSE131354",
@@ -839,37 +777,6 @@
     },
     {
       "数据集": "liu2021/GSE131360",
-      "方法": "FittedMarginal",
-      "状态": "完成",
-      "开始": "2026-11-29T17:59:50.027160+08:00",
-      "设备": "CPU",
-      "命令": [
-        "/work/cabins/sccasimp/anaconda3/envs/simscDNAm/bin/python",
-        "-u",
-        "-m",
-        "baseline.FittedMarginal.inference",
-        "--dataset",
-        "liu2021/GSE131360",
-        "--training",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/GSE131360/data/TrainingReal.h5ad",
-        "--target",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/GSE131360/data/HeldoutReal.h5ad",
-        "--output",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/GSE131360/FittedMarginal"
-      ],
-      "日志": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/GSE131360/logs/FittedMarginal.log",
-      "形状": [
-        206,
-        272544
-      ],
-      "有限元素数": 46323670,
-      "最小值": 0.0,
-      "最大值": 1.0,
-      "生成矩阵": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/GSE131360/FittedMarginal/data.h5ad",
-      "结束": "2026-11-29T18:00:25.413665+08:00"
-    },
-    {
-      "数据集": "liu2021/GSE131360",
       "方法": "Independent_ZOIB",
       "状态": "完成",
       "开始": "2026-11-29T18:00:03.797025+08:00",
@@ -1121,37 +1028,6 @@
       "生成矩阵": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE213221/simscDNAm/work/liu2023/GSE213221/simscDNAm/data.h5ad",
       "通过内部验收": true,
       "结束": "2026-11-29T18:11:14.608263+08:00"
-    },
-    {
-      "数据集": "liu2023/GSE213221",
-      "方法": "FittedMarginal",
-      "状态": "完成",
-      "开始": "2026-11-29T18:00:25.415474+08:00",
-      "设备": "CPU",
-      "命令": [
-        "/work/cabins/sccasimp/anaconda3/envs/simscDNAm/bin/python",
-        "-u",
-        "-m",
-        "baseline.FittedMarginal.inference",
-        "--dataset",
-        "liu2023/GSE213221",
-        "--training",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE213221/data/TrainingReal.h5ad",
-        "--target",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE213221/data/HeldoutReal.h5ad",
-        "--output",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE213221/FittedMarginal"
-      ],
-      "日志": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE213221/logs/FittedMarginal.log",
-      "形状": [
-        206,
-        272544
-      ],
-      "有限元素数": 43826876,
-      "最小值": 0.0,
-      "最大值": 1.0,
-      "生成矩阵": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE213221/FittedMarginal/data.h5ad",
-      "结束": "2026-11-29T18:01:00.187013+08:00"
     },
     {
       "数据集": "liu2023/GSE213221",
@@ -1409,37 +1285,6 @@
     },
     {
       "数据集": "liu2023/GSE215213",
-      "方法": "FittedMarginal",
-      "状态": "完成",
-      "开始": "2026-11-29T18:01:00.189202+08:00",
-      "设备": "CPU",
-      "命令": [
-        "/work/cabins/sccasimp/anaconda3/envs/simscDNAm/bin/python",
-        "-u",
-        "-m",
-        "baseline.FittedMarginal.inference",
-        "--dataset",
-        "liu2023/GSE215213",
-        "--training",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE215213/data/TrainingReal.h5ad",
-        "--target",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE215213/data/HeldoutReal.h5ad",
-        "--output",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE215213/FittedMarginal"
-      ],
-      "日志": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE215213/logs/FittedMarginal.log",
-      "形状": [
-        241,
-        272544
-      ],
-      "有限元素数": 51399446,
-      "最小值": 0.0,
-      "最大值": 1.0,
-      "生成矩阵": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE215213/FittedMarginal/data.h5ad",
-      "结束": "2026-11-29T18:01:48.312829+08:00"
-    },
-    {
-      "数据集": "liu2023/GSE215213",
       "方法": "Independent_ZOIB",
       "状态": "完成",
       "开始": "2026-11-29T18:01:41.963073+08:00",
@@ -1691,37 +1536,6 @@
       "生成矩阵": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE215342/simscDNAm/work/liu2023/GSE215342/simscDNAm/data.h5ad",
       "通过内部验收": true,
       "结束": "2026-11-29T18:22:10.106254+08:00"
-    },
-    {
-      "数据集": "liu2023/GSE215342",
-      "方法": "FittedMarginal",
-      "状态": "完成",
-      "开始": "2026-11-29T18:02:17.289863+08:00",
-      "设备": "CPU",
-      "命令": [
-        "/work/cabins/sccasimp/anaconda3/envs/simscDNAm/bin/python",
-        "-u",
-        "-m",
-        "baseline.FittedMarginal.inference",
-        "--dataset",
-        "liu2023/GSE215342",
-        "--training",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE215342/data/TrainingReal.h5ad",
-        "--target",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE215342/data/HeldoutReal.h5ad",
-        "--output",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE215342/FittedMarginal"
-      ],
-      "日志": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE215342/logs/FittedMarginal.log",
-      "形状": [
-        232,
-        272544
-      ],
-      "有限元素数": 53255477,
-      "最小值": 0.0,
-      "最大值": 1.0,
-      "生成矩阵": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2023/GSE215342/FittedMarginal/data.h5ad",
-      "结束": "2026-11-29T18:04:38.105560+08:00"
     },
     {
       "数据集": "liu2023/GSE215342",
@@ -1979,37 +1793,6 @@
     },
     {
       "数据集": "tian2023/GSE167119",
-      "方法": "FittedMarginal",
-      "状态": "完成",
-      "开始": "2026-11-29T18:07:26.296531+08:00",
-      "设备": "CPU",
-      "命令": [
-        "/work/cabins/sccasimp/anaconda3/envs/simscDNAm/bin/python",
-        "-u",
-        "-m",
-        "baseline.FittedMarginal.inference",
-        "--dataset",
-        "tian2023/GSE167119",
-        "--training",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/GSE167119/data/TrainingReal.h5ad",
-        "--target",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/GSE167119/data/HeldoutReal.h5ad",
-        "--output",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/GSE167119/FittedMarginal"
-      ],
-      "日志": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/GSE167119/logs/FittedMarginal.log",
-      "形状": [
-        418,
-        308814
-      ],
-      "有限元素数": 79083018,
-      "最小值": 0.0,
-      "最大值": 1.0,
-      "生成矩阵": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/GSE167119/FittedMarginal/data.h5ad",
-      "结束": "2026-11-29T18:11:47.635857+08:00"
-    },
-    {
-      "数据集": "tian2023/GSE167119",
       "方法": "Independent_ZOIB",
       "状态": "完成",
       "开始": "2026-11-29T18:08:26.107095+08:00",
@@ -2260,37 +2043,6 @@
       "生成矩阵": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/GSE167577/simscDNAm/work/tian2023/GSE167577/simscDNAm/data.h5ad",
       "通过内部验收": true,
       "结束": "2026-11-29T18:55:42.561953+08:00"
-    },
-    {
-      "数据集": "tian2023/GSE167577",
-      "方法": "FittedMarginal",
-      "状态": "完成",
-      "开始": "2026-11-29T18:11:47.637397+08:00",
-      "设备": "CPU",
-      "命令": [
-        "/work/cabins/sccasimp/anaconda3/envs/simscDNAm/bin/python",
-        "-u",
-        "-m",
-        "baseline.FittedMarginal.inference",
-        "--dataset",
-        "tian2023/GSE167577",
-        "--training",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/GSE167577/data/TrainingReal.h5ad",
-        "--target",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/GSE167577/data/HeldoutReal.h5ad",
-        "--output",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/GSE167577/FittedMarginal"
-      ],
-      "日志": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/GSE167577/logs/FittedMarginal.log",
-      "形状": [
-        480,
-        308814
-      ],
-      "有限元素数": 98552514,
-      "最小值": 0.0,
-      "最大值": 1.0,
-      "生成矩阵": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/GSE167577/FittedMarginal/data.h5ad",
-      "结束": "2026-11-29T18:16:56.312855+08:00"
     },
     {
       "数据集": "tian2023/GSE167577",
@@ -2548,37 +2300,6 @@
     },
     {
       "数据集": "tian2023/GSE167978",
-      "方法": "FittedMarginal",
-      "状态": "完成",
-      "开始": "2026-11-29T18:19:54.639004+08:00",
-      "设备": "CPU",
-      "命令": [
-        "/work/cabins/sccasimp/anaconda3/envs/simscDNAm/bin/python",
-        "-u",
-        "-m",
-        "baseline.FittedMarginal.inference",
-        "--dataset",
-        "tian2023/GSE167978",
-        "--training",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/GSE167978/data/TrainingReal.h5ad",
-        "--target",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/GSE167978/data/HeldoutReal.h5ad",
-        "--output",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/GSE167978/FittedMarginal"
-      ],
-      "日志": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/GSE167978/logs/FittedMarginal.log",
-      "形状": [
-        548,
-        308814
-      ],
-      "有限元素数": 107221639,
-      "最小值": 0.0,
-      "最大值": 1.0,
-      "生成矩阵": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/GSE167978/FittedMarginal/data.h5ad",
-      "结束": "2026-11-29T18:25:38.272356+08:00"
-    },
-    {
-      "数据集": "tian2023/GSE167978",
       "方法": "Independent_ZOIB",
       "状态": "完成",
       "开始": "2026-11-29T18:21:31.845507+08:00",
@@ -2832,37 +2553,6 @@
     },
     {
       "数据集": "liu2021/full",
-      "方法": "FittedMarginal",
-      "状态": "完成",
-      "开始": "2026-11-29T18:18:36.792085+08:00",
-      "设备": "CPU",
-      "命令": [
-        "/work/cabins/sccasimp/anaconda3/envs/simscDNAm/bin/python",
-        "-u",
-        "-m",
-        "baseline.FittedMarginal.inference",
-        "--dataset",
-        "liu2021/full",
-        "--training",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/full/data/TrainingReal.h5ad",
-        "--target",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/full/data/HeldoutReal.h5ad",
-        "--output",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/full/FittedMarginal"
-      ],
-      "日志": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/full/logs/FittedMarginal.log",
-      "形状": [
-        533,
-        272544
-      ],
-      "有限元素数": 118268576,
-      "最小值": 0.0,
-      "最大值": 1.0,
-      "生成矩阵": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/liu2021/full/FittedMarginal/data.h5ad",
-      "结束": "2026-11-29T18:28:27.223002+08:00"
-    },
-    {
-      "数据集": "liu2021/full",
       "方法": "Independent_ZOIB",
       "状态": "完成",
       "开始": "2026-11-29T18:18:36.793496+08:00",
@@ -3113,37 +2803,6 @@
       "生成矩阵": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/full/simscDNAm/work/tian2023/full/simscDNAm/data.h5ad",
       "通过内部验收": true,
       "结束": "2026-11-29T19:39:31.830758+08:00"
-    },
-    {
-      "数据集": "tian2023/full",
-      "方法": "FittedMarginal",
-      "状态": "完成",
-      "开始": "2026-11-29T18:37:36.951417+08:00",
-      "设备": "CPU",
-      "命令": [
-        "/work/cabins/sccasimp/anaconda3/envs/simscDNAm/bin/python",
-        "-u",
-        "-m",
-        "baseline.FittedMarginal.inference",
-        "--dataset",
-        "tian2023/full",
-        "--training",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/full/data/TrainingReal.h5ad",
-        "--target",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/full/data/HeldoutReal.h5ad",
-        "--output",
-        "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/full/FittedMarginal"
-      ],
-      "日志": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/full/logs/FittedMarginal.log",
-      "形状": [
-        1523,
-        308814
-      ],
-      "有限元素数": 300001271,
-      "最小值": 0.0,
-      "最大值": 1.0,
-      "生成矩阵": "/home/sccasimp/data/xb/outputs/simscDNAm/cross-dataset-20261129-n9-v1/tian2023/full/FittedMarginal/data.h5ad",
-      "结束": "2026-11-29T18:50:03.424617+08:00"
     },
     {
       "数据集": "tian2023/full",

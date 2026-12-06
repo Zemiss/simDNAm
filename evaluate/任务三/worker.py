@@ -17,7 +17,7 @@ NOTEBOOK_MODELS = {
     "Standard_Latent_Diffusion": "train_and_sample_diffusion",
 }
 NEURAL = {"simscDNAm", "Standard_VAE", "Standard_Latent_Diffusion"}
-METHODS = ("simscDNAm", "FittedMarginal", "Independent_ZOIB", "PCA_GMM",
+METHODS = ("simscDNAm", "Independent_ZOIB", "PCA_GMM",
            "simATAC", "simCAS", "Standard_VAE", "Standard_Latent_Diffusion")
 
 
