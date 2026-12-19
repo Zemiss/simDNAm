@@ -1,0 +1,163 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\citation{liu2021dna,liu2023single,tian2023single}
+\citation{cao2021benchmark,crowell2023shaky}
+\citation{liu2023single}
+\citation{navidi2021simatac}
+\citation{li2023simcas}
+\citation{song2024scdesign3}
+\citation{jaegle2021perceiver}
+\newlabel{sec:intro}{{1}{1}{}{section.1}{}}
+\newlabel{sec:intro@cref}{{[section][1][]1}{[1][1][]1}{}{}{}}
+\citation{kingma2014auto,jaegle2021perceiver}
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{fig:framework}{{1}{2}{\textbf {Four observation states and the \method {} architecture.} (a) State frequencies across $1{,}169$ held-out Liu2023 cells and $272{,}544$ windows. (b) A Perceiver encodes training profiles and observation masks into eight 64-dimensional tokens. (c) A subclass-conditioned DiT learns the latent prior. (d) The 4S-ZOIB decoder adds a cell-specific residual to the empirical-Bayes table $\Theta $. (e) Given the decoder outputs, missingness is sampled independently across windows. (f) A rank-32 Gaussian copula combines shared cell factors $\eta _i$ and independent noise $\xi _{ij}$ to couple finite values through the conditional quantile function $F_{ij}^{-1}$ of $Y_{ij}$. The output matrix is schematic}{figure.caption.1}{}}
+\newlabel{fig:framework@cref}{{[figure][1][]1}{[1][1][]2}{}{}{}}
+\newlabel{sec:method}{{2}{2}{}{section.2}{}}
+\newlabel{sec:method@cref}{{[section][2][]2}{[1][2][]2}{}{}{}}
+\newlabel{sec:geometry}{{2.1}{2}{}{subsection.2.1}{}}
+\newlabel{sec:geometry@cref}{{[subsection][1][2]2.1}{[1][2][]2}{}{}{}}
+\newlabel{eq:hybrid_measure}{{1}{2}{}{equation.1}{}}
+\newlabel{eq:hybrid_measure@cref}{{[equation][1][]1}{[1][2][]2}{}{}{}}
+\newlabel{eq:4s_zoib}{{2}{2}{}{equation.2}{}}
+\newlabel{eq:4s_zoib@cref}{{[equation][2][]2}{[1][2][]2}{}{}{}}
+\newlabel{sec:vae}{{2.2}{2}{}{subsection.2.2}{}}
+\newlabel{sec:vae@cref}{{[subsection][2][2]2.2}{[1][2][]2}{}{}{}}
+\citation{peebles2023scalable}
+\citation{nichol2021improved}
+\citation{salimans2022progressive}
+\citation{song2021denoising}
+\newlabel{eq:residual_table}{{3}{3}{}{equation.3}{}}
+\newlabel{eq:residual_table@cref}{{[equation][3][]3}{[1][3][]3}{}{}{}}
+\newlabel{eq:vae_loss}{{4}{3}{}{equation.4}{}}
+\newlabel{eq:vae_loss@cref}{{[equation][4][]4}{[1][3][]3}{}{}{}}
+\newlabel{sec:prior}{{2.3}{3}{}{subsection.2.3}{}}
+\newlabel{sec:prior@cref}{{[subsection][3][2]2.3}{[1][3][]3}{}{}{}}
+\newlabel{eq:v_pred}{{5}{3}{}{equation.5}{}}
+\newlabel{eq:v_pred@cref}{{[equation][5][]5}{[1][3][]3}{}{}{}}
+\newlabel{sec:copula}{{2.4}{3}{}{subsection.2.4}{}}
+\newlabel{sec:copula@cref}{{[subsection][4][2]2.4}{[1][3][]3}{}{}{}}
+\newlabel{eq:pit}{{6}{3}{}{equation.6}{}}
+\newlabel{eq:pit@cref}{{[equation][6][]6}{[1][3][]3}{}{}{}}
+\newlabel{eq:copula_norm}{{7}{3}{}{equation.7}{}}
+\newlabel{eq:copula_norm@cref}{{[equation][7][]7}{[1][3][]3}{}{}{}}
+\newlabel{prop:copula}{{1}{3}{Exact Marginal Invariance and Linear-Memory Geometry}{proposition.1}{}}
+\newlabel{prop:copula@cref}{{[proposition][1][]1}{[1][3][]3}{}{}{}}
+\newlabel{eq:copula_sample}{{8}{3}{Exact Marginal Invariance and Linear-Memory Geometry}{equation.8}{}}
+\newlabel{eq:copula_sample@cref}{{[equation][8][]8}{[1][3][]3}{}{}{}}
+\citation{liu2023single}
+\citation{liu2021dna}
+\citation{tian2023single}
+\citation{navidi2021simatac}
+\citation{li2023simcas}
+\citation{song2024scdesign3}
+\citation{korsunsky2019fast}
+\citation{welch1947generalization}
+\citation{benjamini1995controlling}
+\citation{traag2019louvain}
+\newlabel{eq:copula_loss}{{9}{4}{}{equation.9}{}}
+\newlabel{eq:copula_loss@cref}{{[equation][9][]9}{[1][4][]4}{}{}{}}
+\newlabel{eq:mixed_ratio}{{10}{4}{}{equation.10}{}}
+\newlabel{eq:mixed_ratio@cref}{{[equation][10][]10}{[1][4][]4}{}{}{}}
+\newlabel{sec:experiments}{{3}{4}{}{section.3}{}}
+\newlabel{sec:experiments@cref}{{[section][3][]3}{[1][4][]4}{}{}{}}
+\newlabel{sec:setup}{{3.1}{4}{}{subsection.3.1}{}}
+\newlabel{sec:setup@cref}{{[subsection][1][3]3.1}{[1][4][]4}{}{}{}}
+\newlabel{alg:simdnam}{{1}{4}{\method {} Training and Chunked Generation}{algorithm.1}{}}
+\newlabel{alg:simdnam@cref}{{[algorithm][1][]1}{[1][4][]4}{}{}{}}
+\newlabel{tab:liu2023_main}{{1}{5}{Full-window fidelity on the primary Liu2023 mouse brain holdout (1,169 held-out cells, 22 subclasses, 272,544 native 10 kb windows). Best value per column is in \textbf {bold}; arrows indicate preferred direction. All six baselines generate complete matrices (20.09 pp cell-level missingness error)}{table.caption.2}{}}
+\newlabel{tab:liu2023_main@cref}{{[table][1][]1}{[1][4][]5}{}{}{}}
+\newlabel{fig:liu2023_miss_a2}{{2}{5}{\textbf {Missingness and local co-methylation fidelity on Liu2023.} (a) Cell-level missingness ECDF (\method {} 1-WD = $0.95$ pp vs.\ $20.09$ pp for complete-matrix baselines). (b) Background-subtracted within-subclass short-range co-methylation across the three largest subclasses ($n = 254, 216, 196$)}{figure.caption.3}{}}
+\newlabel{fig:liu2023_miss_a2@cref}{{[figure][2][]2}{[1][4][]5}{}{}{}}
+\newlabel{sec:fidelity}{{3.2}{5}{}{subsection.3.2}{}}
+\newlabel{sec:fidelity@cref}{{[subsection][2][3]3.2}{[1][5][]5}{}{}{}}
+\newlabel{fig:cross_cohort}{{3}{6}{\textbf {Cross-cohort generalization across mouse and human brain atlases.} Multi-axis fidelity across Liu2021 (mouse, 41 subclasses, 18.0\% missingness), Liu2023 (mouse, 22 subclasses, 20.1\%), and Tian2023 (human, 73 subclasses, 36.4\%). Complete-matrix baselines overlap in (b)}{figure.caption.4}{}}
+\newlabel{fig:cross_cohort@cref}{{[figure][3][]3}{[1][5][]6}{}{}{}}
+\newlabel{fig:ablations}{{4}{6}{\textbf {Paired component ablations on Liu2023 across three matched generation seeds (42--44).} Thin gray lines connect identical seeds; focal markers show 3-seed means. Four-state atoms and the rank-32 copula drive fidelity, while a Gaussian latent prior matches 50-step DDIM}{figure.caption.5}{}}
+\newlabel{fig:ablations@cref}{{[figure][4][]4}{[1][5][]6}{}{}{}}
+\newlabel{sec:ablations}{{3.3}{6}{}{subsection.3.3}{}}
+\newlabel{sec:ablations@cref}{{[subsection][3][3]3.3}{[1][6][]6}{}{}{}}
+\newlabel{tab:ablations}{{2}{7}{Component ablations on the Liu2023 cell-level split (3-seed mean $\pm $ SD) and two whole-sample holdouts retrained from scratch (\texttt {10C\_190411}: 3-seed mean; \texttt {12B\_190314}: seed 42). Whole-sample holdout runs logged endpoint error, A2 co-methylation, miLISI, and missingness (`--': marginal 1-WD not evaluated in that protocol)}{table.caption.6}{}}
+\newlabel{tab:ablations@cref}{{[table][2][]2}{[1][6][]7}{}{}{}}
+\newlabel{fig:dmr}{{5}{7}{\textbf {DMR spike-in calibration across four independent validation settings.} Two whole-sample holdouts (\texttt {10C\_190411}, \texttt {12B\_190314}) and two independent cohorts (Liu2021, Tian2023; five splits per eligible subclass, Welch test + BH $q \le 0.05$, dashed line)}{figure.caption.7}{}}
+\newlabel{fig:dmr@cref}{{[figure][5][]5}{[1][6][]7}{}{}{}}
+\newlabel{sec:downstream}{{3.4}{7}{}{subsection.3.4}{}}
+\newlabel{sec:downstream@cref}{{[subsection][4][3]3.4}{[1][7][]7}{}{}{}}
+\citation{cao2021benchmark,crowell2023shaky,zhang2024fast}
+\citation{cao2021benchmark,crowell2023shaky}
+\citation{navidi2021simatac,li2023simcas}
+\citation{song2024scdesign3}
+\citation{kingma2014auto}
+\citation{peebles2023scalable,song2021denoising}
+\citation{jaegle2021perceiver}
+\newlabel{fig:efficiency}{{6}{8}{\textbf {Single-GPU generation and copula scaling.} (a) End-to-end full-window generation time across three cohorts (3-run medians and min--max bars). (b) Steady-state copula sampling time per 128-cell batch for rank-32 factorization vs.\ dense Cholesky on one NVIDIA RTX PRO 5000 (8 CPU threads)}{figure.caption.8}{}}
+\newlabel{fig:efficiency@cref}{{[figure][6][]6}{[1][7][]8}{}{}{}}
+\newlabel{sec:efficiency}{{3.5}{8}{}{subsection.3.5}{}}
+\newlabel{sec:efficiency@cref}{{[subsection][5][3]3.5}{[1][8][]8}{}{}{}}
+\newlabel{sec:related}{{4}{8}{}{section.4}{}}
+\newlabel{sec:related@cref}{{[section][4][]4}{[1][8][]8}{}{}{}}
+\newlabel{sec:conclusion}{{5}{8}{}{section.5}{}}
+\newlabel{sec:conclusion@cref}{{[section][5][]5}{[1][8][]8}{}{}{}}
+\bibdata{references}
+\bibcite{benjamini1995controlling}{{1}{1995}{{Benjamini \& Hochberg}}{{Benjamini and Hochberg}}}
+\bibcite{cao2021benchmark}{{2}{2021}{{Cao et~al.}}{{Cao, Yang, and Yang}}}
+\bibcite{crowell2023shaky}{{3}{2023}{{Crowell et~al.}}{{}}}
+\bibcite{jaegle2021perceiver}{{4}{2021}{{Jaegle et~al.}}{{}}}
+\bibcite{kingma2014auto}{{5}{2014}{{Kingma \& Welling}}{{Kingma and Welling}}}
+\bibcite{korsunsky2019fast}{{6}{2019}{{Korsunsky et~al.}}{{}}}
+\bibcite{li2023simcas}{{7}{2023}{{Li et~al.}}{{}}}
+\bibcite{liu2021dna}{{8}{2021}{{Liu et~al.}}{{}}}
+\bibcite{liu2023single}{{9}{2023}{{Liu et~al.}}{{}}}
+\bibcite{mcinnes2018umap}{{10}{2018}{{McInnes et~al.}}{{McInnes, Healy, and Melville}}}
+\bibcite{navidi2021simatac}{{11}{2021}{{Navidi et~al.}}{{Navidi, Zhang, and Wang}}}
+\bibcite{nichol2021improved}{{12}{2021}{{Nichol \& Dhariwal}}{{Nichol and Dhariwal}}}
+\bibcite{peebles2023scalable}{{13}{2023}{{Peebles \& Xie}}{{Peebles and Xie}}}
+\bibcite{salimans2022progressive}{{14}{2022}{{Salimans \& Ho}}{{Salimans and Ho}}}
+\bibcite{song2024scdesign3}{{15}{2024}{{Song et~al.}}{{}}}
+\bibcite{song2021denoising}{{16}{2021}{{Song et~al.}}{{Song, Meng, and Ermon}}}
+\bibcite{tian2023single}{{17}{2023}{{Tian et~al.}}{{}}}
+\bibcite{traag2019louvain}{{18}{2019}{{Traag et~al.}}{{Traag, Waltman, and van Eck}}}
+\bibcite{welch1947generalization}{{19}{1947}{{Welch}}{{}}}
+\bibcite{xia2024statistical}{{20}{2024}{{Xia et~al.}}{{Xia, Lee, and Li}}}
+\bibcite{zhang2024fast}{{21}{2024}{{Zhang et~al.}}{{}}}
+\bibstyle{icml2027}
+\citation{liu2021dna,liu2023single,tian2023single}
+\newlabel{app:proof}{{A}{10}{Impact Statement}{appendix.A}{}}
+\newlabel{app:proof@cref}{{[section][1][]A}{[1][10][]10}{}{}{}}
+\newlabel{app:cohorts}{{B}{10}{Impact Statement}{appendix.B}{}}
+\newlabel{app:cohorts@cref}{{[section][2][]B}{[1][10][]10}{}{}{}}
+\newlabel{tab:app_cohorts}{{3}{10}{Summary of single-cell DNA methylation cohorts and holdout splits}{table.caption.11}{}}
+\newlabel{tab:app_cohorts@cref}{{[table][3][]3}{[1][10][]10}{}{}{}}
+\newlabel{app:details}{{C}{10}{Impact Statement}{appendix.C}{}}
+\newlabel{app:details@cref}{{[section][3][]C}{[1][10][]10}{}{}{}}
+\citation{navidi2021simatac}
+\citation{li2023simcas}
+\citation{mcinnes2018umap,xia2024statistical}
+\citation{song2024scdesign3}
+\newlabel{tab:app_hparams}{{4}{11}{Hyperparameters and software environment for \method {}}{table.caption.12}{}}
+\newlabel{tab:app_hparams@cref}{{[table][4][]4}{[1][10][]11}{}{}{}}
+\newlabel{app:extended}{{D}{11}{Impact Statement}{appendix.D}{}}
+\newlabel{app:extended@cref}{{[section][4][]D}{[1][11][]11}{}{}{}}
+\newlabel{app:scdesign3}{{E}{11}{Impact Statement}{appendix.E}{}}
+\newlabel{app:scdesign3@cref}{{[section][5][]E}{[1][11][]11}{}{}{}}
+\newlabel{tab:app_cross_cohort}{{5}{12}{Complete cross-cohort fidelity on Liu2021 (mouse, 533 held-out cells, 41 subclasses, 18.02\% real missingness) and Tian2023 (human, 1,523 held-out cells, 73 subclasses, 36.36\% real missingness). On Tian2023, no subclass meets the primary $\ge 100$-cell A2 threshold; the 50-cell sensitivity panel ($n = 95, 95, 92$) evaluated the two marginal-preserving methods (\method {} and Independent ZOIB) against an independent real reference (A2 $= 0.00380$; `--': not evaluated in the 50-cell sensitivity panel)}{table.caption.13}{}}
+\newlabel{tab:app_cross_cohort@cref}{{[table][5][]5}{[1][11][]12}{}{}{}}
+\newlabel{tab:app_dmr_full}{{6}{13}{DMR spike-in directional recall and empirical FDR across all five matched four-group settings (five randomized splits per eligible subclass, two-sided Welch test, BH $q \le 0.05$). At 0.0 SD, the reported value is the fraction of splits yielding any discovery. Because common testable windows here are intersected across four methods rather than all eight baselines in \cref {fig:app_dmr_transfer}, Liu2023 cell values differ slightly from the full 8-baseline primary panel while preserving identical relative calibration}{table.caption.14}{}}
+\newlabel{tab:app_dmr_full@cref}{{[table][6][]6}{[1][11][]13}{}{}{}}
+\newlabel{tab:app_transfer}{{7}{13}{Downstream Leiden clustering ARI (primary Liu2023) and synthetic-to-real label-transfer dispersion diagnostics on whole-sample holdout \texttt {10C\_190411} (1,224 real test cells; 3-seed means for size-matched real training and real donor mask overlays)}{table.caption.15}{}}
+\newlabel{tab:app_transfer@cref}{{[table][7][]7}{[1][11][]13}{}{}{}}
+\newlabel{fig:app_a2_boot}{{7}{13}{Left: 3,000-resample paired 19-autosome bootstrap differences in Liu2023 A2 co-methylation error relative to \method {}. Right: Tian2023 distance-stratified co-methylation curves at the 50-cell subclass threshold}{figure.caption.16}{}}
+\newlabel{fig:app_a2_boot@cref}{{[figure][7][]7}{[1][11][]13}{}{}{}}
+\newlabel{fig:app_sample_seeds}{{8}{14}{Paired 3-seed component ablations on the whole-sample holdout \texttt {10C\_190411} (1,224 held-out cells, 20 subclasses)}{figure.caption.17}{}}
+\newlabel{fig:app_sample_seeds@cref}{{[figure][8][]8}{[1][11][]14}{}{}{}}
+\newlabel{fig:app_dmr_transfer}{{9}{14}{Primary Liu2023 DMR directional recall and empirical FDR across effect sizes on the full 8-baseline common-window panel (left and center; see \cref {tab:app_dmr_full} for the matched 4-group panel) and synthetic-to-real 30-NN macro-F1 on \texttt {10C\_190411} (right)}{figure.caption.18}{}}
+\newlabel{fig:app_dmr_transfer@cref}{{[figure][9][]9}{[1][11][]14}{}{}{}}
+\newlabel{fig:app_transfer_diag}{{10}{14}{Label-transfer dispersion diagnostics comparing within-subclass PCA covariance traces, missingness-mask overlays, and L2 logistic regression across cell-level and whole-sample holdouts}{figure.caption.19}{}}
+\newlabel{fig:app_transfer_diag@cref}{{[figure][10][]10}{[1][11][]14}{}{}{}}
+\newlabel{tab:app_scdesign3}{{8}{15}{Subset comparisons with scDesign3 1.8.0 on Liu2023 high-variance nested window panels}{table.caption.20}{}}
+\newlabel{tab:app_scdesign3@cref}{{[table][8][]8}{[1][12][]15}{}{}{}}
+\newlabel{fig:app_timing}{{11}{15}{Left: One-time stage-wise single-GPU training times across Liu2021 (187.0 s), Liu2023 (414.7 s), and Tian2023 (458.2 s). Right: Same-card 512-cell wall-clock times (three replicates); note that baseline CLIs couple model fitting and sampling (fit+draw), whereas \method {} measures amortized post-training generation from a cached checkpoint}{figure.caption.21}{}}
+\newlabel{fig:app_timing@cref}{{[figure][11][]11}{[1][12][]15}{}{}{}}
+\gdef \@abspage@last{15}

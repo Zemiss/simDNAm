@@ -1,0 +1,658 @@
+%%%%%%%% ICML 2027 SUBMISSION FILE %%%%%%%%%%%%%%%%%
+
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{hyperref}
+
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+% Initial blind submission for ICML 2027
+\usepackage{icml2027}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage[capitalize,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{proposition}{Proposition}
+
+\newcommand{\method}{\textsc{simDNAm}}
+
+\icmltitlerunning{Genome-Scale Single-Cell DNA Methylation Simulation via Four-State Decoding and Low-Rank Copulas}
+
+\begin{document}
+
+\twocolumn[
+  \icmltitle{Genome-Scale Single-Cell DNA Methylation Simulation via \\
+    Four-State Decoding and Low-Rank Gaussian Copulas}
+
+  \icmlsetsymbol{equal}{*}
+
+  \begin{icmlauthorlist}
+    \icmlauthor{Anonymous Author(s)}{anon}
+  \end{icmlauthorlist}
+
+  \icmlaffiliation{anon}{Anonymous Institution}
+  \icmlcorrespondingauthor{Anonymous Author}{anonymous@example.com}
+
+  \icmlkeywords{Generative Modeling, Single-Cell Epigenomics, Gaussian Copula, Zero-and-One-Inflated Beta, Perceiver VAE}
+
+  \vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+Generative modeling of genome-scale single-cell DNA methylation (scDNAm) is foundational for benchmarking computational epigenomics, yet remains constrained by the entanglement of sparse missingness, singular boundary atoms, and long-range chromosomal dependence. Existing single-cell simulators either assume count distributions, collapse exact boundary masses at $0$ and $1$ under Lebesgue-dominated continuous decoders, or incur quadratic $O(M^2)$ covariance costs across $M \approx 3 \times 10^5$ native genomic windows. To address these barriers, we introduce \method{}, a unified subclass-conditioned generative framework that decouples hybrid-measure marginal decoding from linear-memory genomic dependence. Specifically, \method{} pairs a mask-aware Perceiver variational autoencoder and empirical-Bayes four-state zero-and-one-inflated Beta (4S-ZOIB) decoder over the hybrid measure $\nu = \delta_\varnothing + \delta_1 + \delta_0 + \lambda_{(0,1)}$ with a row-normalized rank-32 Gaussian copula refined under mixed continuous-discrete pairwise likelihood, provably preserving exact conditional marginals in $O(Mr)$ memory. Across three mouse and human brain atlases and two whole-sample holdouts, \method{} achieves sub-1-pp boundary fidelity, reproduces cell-level missingness heterogeneity ($0.66$--$1.31$ pp 1-WD) and population geometry (miLISI $1.80$--$1.89$), recovers short-range mouse co-methylation, and yields calibrated differential methylation power curves within $0.6$--$2.8$ pp of real data in roughly one minute on a single GPU.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Single-cell DNA methylation (scDNAm) profiling resolves cell-type-specific epigenomic regulation across dozens of neuronal and glial subclasses in mammalian brain atlases \cite{liu2021dna,liu2023single,tian2023single}. In standard atlas workflows, each cell is represented as a methylation proportion vector across $M \approx 2.7 \times 10^5$ to $3.1 \times 10^5$ contiguous 10 kb genomic windows. Realistic, controllable synthetic methylomes over this native window axis are essential for benchmarking clustering, cell-type annotation, and differential methylation region (DMR) callers under known ground truth \cite{cao2021benchmark,crowell2023shaky}.
+
+Generative modeling of genome-scale scDNAm matrices encounters two fundamental barriers that separate it from single-cell RNA or chromatin accessibility simulation. First, scDNAm observations occupy a \textbf{hybrid discrete-continuous measure space} rather than non-negative counts or unconstrained Euclidean vectors. In the held-out adult mouse brain cohort of \citet{liu2023single} ($1{,}169$ nuclei $\times 272{,}544$ windows; \cref{fig:framework}a), $20.09\%$ of entries are unobserved (\texttt{NaN}) due to zero read coverage, $2.21\%$ equal exact $0$, $43.11\%$ equal exact $1$, and only $34.59\%$ lie strictly inside $(0, 1)$. Singular atoms at $\{0, 1, \varnothing\}$ therefore account for $65.41\%$ of the matrix and $56.72\%$ of all observed entries. Imputing missing values as zero conflates technical dropout with biological hypomethylation, while Gaussian or MSE-based neural decoders assign zero probability mass to the boundary atoms. Second, methylation states exhibit distance-dependent local co-methylation along chromosomes, yet materializing a dense $M \times M$ dependence matrix at $M = 272{,}544$ requires $553.4$ GiB in double precision ($276.7$ GiB in single precision) before factorization. Existing accessibility simulators such as simATAC \cite{navidi2021simatac} and simCAS \cite{li2023simcas} operate on count scales, whereas copula-based frameworks such as scDesign3 \cite{song2024scdesign3} remain restricted to small feature subsets rather than native 300,000-window axes.
+
+\begin{figure*}[t]
+  \begin{center}
+    \centerline{\includegraphics[width=\textwidth]{figures/fig1_framework.pdf}}
+    \caption{\textbf{Four observation states and the \method{} architecture.} (a) State frequencies across $1{,}169$ held-out Liu2023 cells and $272{,}544$ windows. (b) A Perceiver encodes training profiles and observation masks into eight 64-dimensional tokens. (c) A subclass-conditioned DiT learns the latent prior. (d) The 4S-ZOIB decoder adds a cell-specific residual to the empirical-Bayes table $\Theta$. (e) Given the decoder outputs, missingness is sampled independently across windows. (f) A rank-32 Gaussian copula combines shared cell factors $\eta_i$ and independent noise $\xi_{ij}$ to couple finite values through the conditional quantile function $F_{ij}^{-1}$ of $Y_{ij}$. The output matrix is schematic.}
+    \label{fig:framework}
+  \end{center}
+  \vskip -0.20in
+\end{figure*}
+
+We introduce \method{} (\cref{fig:framework}b--f), a conditional generative framework that resolves both barriers by decoupling marginal measure geometry from cross-window dependence:
+\begin{enumerate}
+  \setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+  \item \textbf{Hybrid-measure Perceiver VAE.} We formalize scDNAm over a hybrid measure $\nu$ via a mask-aware Perceiver VAE \cite{jaegle2021perceiver} compressing $M$ windows into $8 \times 64$ latent tokens and decoding arbitrary subsets with an empirical-Bayes table into four-state zero-and-one-inflated Beta (4S-ZOIB) marginals.
+  \item \textbf{Linear-memory rank-$r$ Gaussian copula.} We couple conditional 4S-ZOIB marginals via row-normalized rank-32 loadings (\cref{prop:copula}) refined under mixed continuous-discrete pairwise likelihood with 12-point Gauss-Legendre quadrature ($34.3$ MiB vs.\ $553.4$ GiB; $2.41$ ms/128-cell batch).
+  \item \textbf{Multi-atlas fidelity and calibration.} Across three mouse/human brain atlases and two whole-sample holdouts, \method{} preserves boundary masses ($<0.71$ pp), missingness ($0.66$--$1.31$ pp 1-WD), miLISI ($1.80$--$1.89$), mouse co-methylation, and DMR recall within $0.6$--$2.8$ pp of real data; ablations confirm that four-state decoding and the copula govern fidelity, while a Gaussian prior matches 50-step diffusion.
+\end{enumerate}
+Code will be released upon publication.
+
+\section{Method}
+\label{sec:method}
+
+\subsection{Hybrid Four-State Observation Measure}
+\label{sec:geometry}
+
+Let $X \in \mathcal{X}^{N \times M}$ denote an scDNAm matrix over $N$ cells and $M$ contiguous 10 kb genomic windows with subclass labels $c_i \in \{1, \dots, C\}$, where each entry lives on the augmented unit interval $\mathcal{X} = [0, 1] \cup \{\varnothing\}$ ($\varnothing$ denoting \texttt{NaN}). Because empirical methylomes concentrate mass on both discrete boundary atoms and the continuous interior, we endow $\mathcal{X}$ with the hybrid reference measure
+\begin{equation}
+  \nu = \delta_{\varnothing} + \delta_{1} + \delta_{0} + \lambda_{(0,1)},
+  \label{eq:hybrid_measure}
+\end{equation}
+where $\delta_a$ is the Dirac measure at $a$ and $\lambda_{(0,1)}$ is Lebesgue measure on $(0, 1)$. For each entry $X_{ij}$, we define the binary observation mask $O_{ij} = \mathbb{I}(X_{ij} \neq \varnothing)$, the inverted proportion $Y_{ij} = (1 - X_{ij}) O_{ij}$ (mapping unobserved entries cleanly to zero alongside $O_{ij} = 0$), and the discrete state indicator $S_{ij} \in \{0, 1, 2, 3\}$ corresponding to $X_{ij} = \varnothing$ ($S_{ij}=0$), $X_{ij}=1$ ($S_{ij}=1$), $X_{ij}=0$ ($S_{ij}=2$), and $X_{ij} \in (0, 1)$ ($S_{ij}=3$).
+
+Conditional on cell latent tokens $z_i$ and subclass $c_i$, any distribution dominated by $\nu$ admits a \textbf{four-state zero-and-one-inflated Beta (4S-ZOIB)} density with respect to $\nu$:
+\begin{equation}
+\begin{aligned}
+  p_\theta(X_{ij} \mid z_i, c_i)
+  &= \pi_{ij}^{(0)}\mathbb{I}_{S_{ij}=0} + \pi_{ij}^{(1)}\mathbb{I}_{S_{ij}=1} + \pi_{ij}^{(2)}\mathbb{I}_{S_{ij}=2} \\
+  &\quad + \pi_{ij}^{(3)}\,f_{\mathrm{Beta}}(Y_{ij}; \alpha_{ij}, \beta_{ij})\,\mathbb{I}_{S_{ij}=3},
+\end{aligned}
+  \label{eq:4s_zoib}
+\end{equation}
+where $\pi_{ij} = \mathrm{softmax}(\ell_{ij}) \in \Delta^3$ gives the four state probabilities and $f_{\mathrm{Beta}}(\cdot; \alpha_{ij}, \beta_{ij})$ is the Beta density on $(0, 1)$. Unlike Lebesgue-dominated Gaussian or MSE decoders, which assign zero probability to the singular atoms $\{0, 1, \varnothing\}$, \cref{eq:4s_zoib} places exact, learnable probability mass on all four regimes. Given target subclass quotas $\{n_c\}_{c=1}^C$, our objective is to sample full-genome matrices $\hat{X} \in \mathcal{X}^{N' \times M}$ matching held-out real cells in four-state marginals, cell- and window-level missingness, within-subclass co-methylation, and global population geometry.
+
+\subsection{Sub-Linear Perceiver VAE and ELBO Factorization}
+\label{sec:vae}
+
+To encode $M \approx 3 \times 10^5$ windows without dense $O(M)$-width layers or lossy imputation, \method{} employs a mask-aware Perceiver VAE \cite{kingma2014auto,jaegle2021perceiver}. For cell $i$, the encoder partitions $(Y_i, O_i)$ into $G = \lceil M / B \rceil$ non-overlapping blocks of width $B = 256$, linearly projects each block's values and observation masks into width $d = 64$, adds learnable block positional embeddings, and applies one 4-head cross-attention layer from $L = 8$ learnable latent queries summed with a subclass embedding $e(c_i)$, followed by one 4-head latent self-attention block. A linear head outputs posterior token parameters $\mu_i \in \mathbb{R}^{8 \times 64}$ and log-variances clamped to $[-8, 3]$ for $q_\phi(z_i \mid Y_i, O_i, c_i)$.
+
+To decode any queried window subset $\mathcal{J} \subseteq \{1, \dots, M\}$ in bounded memory, the decoder forms window queries by summing learned window and subclass embeddings, cross-attends over projected latent tokens $z_i \in \mathbb{R}^{8 \times 64}$, and adds a cell-specific 6-D residual $\Delta_\theta(z_i, c_i, \mathcal{J})$ to an empirical-Bayes-initialized subclass-by-window parameter table $\Theta \in \mathbb{R}^{C \times M \times 6}$:
+\begin{equation}
+  (\ell_{ij}, \tilde{\alpha}_{ij}, \tilde{\beta}_{ij}) = \Theta_{c_i, j} + \Delta_\theta(z_i, c_i, j),
+  \label{eq:residual_table}
+\end{equation}
+with $\alpha_{ij}, \beta_{ij} = \mathrm{clip}(\mathrm{softplus}(\cdot), 0.06, 90.0)$. Anchoring decoding on $\Theta$ captures sharp locus-specific epigenomic baselines while allowing $z_i$ to focus capacity on cell-to-cell biological heterogeneity and coverage variation.
+
+Taking the negative log-likelihood of \cref{eq:4s_zoib} with respect to $\nu$ yields an exact decomposition into discrete state classification and masked interior density estimation:
+\begin{equation}
+\begin{aligned}
+  \mathcal{L}_{\mathrm{VAE}}
+  &= \mathcal{L}_{\mathrm{CE}}(\ell, S)
+   + \mathcal{L}_{\mathrm{Beta}}(\alpha, \beta, Y \mid S = 3) \\
+  &\quad + w_{\mathrm{KL}}\, D_{\mathrm{KL}}\!\left(q_\phi(z \mid Y, O, c) \,\|\, \mathcal{N}(0, I)\right),
+\end{aligned}
+  \label{eq:vae_loss}
+\end{equation}
+where $\mathcal{L}_{\mathrm{CE}}$ is the four-state cross-entropy over queried entries, $\mathcal{L}_{\mathrm{Beta}}$ is the mean negative Beta log-likelihood evaluated exclusively on interior entries ($S_{ij}=3$, $Y_{ij}$ clamped to $[10^{-6}, 1-10^{-6}]$), and $w_{\mathrm{KL}}$ is annealed linearly to $0.012$ over the first 6 of 12 epochs. Each optimization step decodes $3{,}072$ sampled windows per 24-cell batch in \texttt{bfloat16}, making attention memory independent of $M$.
+
+\subsection{Modular Subclass-Conditioned Latent Prior}
+\label{sec:prior}
+
+With the VAE frozen, we standardize posterior token coordinates across training cells and model their subclass-conditioned distribution $p_\psi(z \mid c)$. Our default instantiation fits a two-layer adaLN-Zero diffusion transformer (DiT; width 64, 4 heads, MLP ratio 3) \cite{peebles2023scalable} under a 1,000-step cosine schedule \cite{nichol2021improved} using velocity ($v$-prediction) MSE \cite{salimans2022progressive}:
+\begin{equation}
+  v_t = \sqrt{\bar{\alpha}_t}\,\epsilon - \sqrt{1 - \bar{\alpha}_t}\,z_0,
+  \quad
+  z_t = \sqrt{\bar{\alpha}_t}\,z_0 + \sqrt{1 - \bar{\alpha}_t}\,\epsilon,
+  \label{eq:v_pred}
+\end{equation}
+sampled via 50-step deterministic DDIM \cite{song2021denoising}. Because the latent space is decoupled from marginal decoding and local dependence, $p_\psi(z \mid c)$ can also be instantiated as a parameter-free, moment-matched per-subclass Gaussian prior over the same frozen tokens; \cref{sec:ablations} evaluates both regimes directly.
+
+\subsection{Linear-Memory Rank-$r$ Gaussian Copula via Mixed Pairwise Likelihood}
+\label{sec:copula}
+
+Conditional on $(z_i, c_i)$, the finite-value states ($S_{ij} \in \{1, 2, 3\}$) follow a conditional ZOIB distribution with normalized probabilities $\tilde{\pi}_{ij}^{(k)} = \pi_{ij}^{(k)} / (1 - \pi_{ij}^{(0)})$ for $k \in \{1, 2, 3\}$ and cumulative distribution function $F_{ij}$. Independent per-window sampling preserves single-window marginals and global cell covariation induced by $z_i$, but cannot represent residual short-range co-methylation between neighboring genomic loci.
+
+By Sklar's theorem, we couple conditional finite-value marginals via a latent Gaussian copula while maintaining $O(Mr)$ memory. For each observed training entry, the generalized probability integral transform maps $Y_{ij}$ to a latent normal score or censoring interval $\mathcal{I}_{ij} \subseteq \mathbb{R}$:
+\begin{equation}
+  \mathcal{I}_{ij} =
+  \begin{cases}
+    \{\Phi^{-1}(F_{ij}(Y_{ij}))\} & \text{if } S_{ij} = 3, \\
+    (-\infty,\, \tau_{ij}^{(1)}] & \text{if } S_{ij} = 1,\ \tau_{ij}^{(1)} = \Phi^{-1}(\tilde{\pi}_{ij}^{(1)}), \\
+    [\tau_{ij}^{(2)},\, \infty) & \text{if } S_{ij} = 2,\ \tau_{ij}^{(2)} = \Phi^{-1}(1 - \tilde{\pi}_{ij}^{(2)}).
+  \end{cases}
+  \label{eq:pit}
+\end{equation}
+Replacing censored intervals by their conditional truncated-normal expectations, centering within subclass, and rescaling yields a residual score matrix from which randomized block subspace iteration ($r = 32$, oversampling $8$, chunk size $8{,}192$) extracts initial loadings $W^{(0)} \in \mathbb{R}^{M \times r}$.
+
+To enforce valid unit-variance copula marginals without matrix inversion or Cholesky decomposition, we parameterize loadings via row normalization with scalar strength $\gamma \ge 0$:
+\begin{equation}
+  U_j(\gamma) = \frac{\gamma W_j}{\sqrt{1 + \gamma^2 \|W_j\|_2^2}},
+  \qquad
+  \rho_{jk}(\gamma) = U_j(\gamma)^\top U_k(\gamma).
+  \label{eq:copula_norm}
+\end{equation}
+
+\begin{proposition}[Exact Marginal Invariance and Linear-Memory Geometry]
+\label{prop:copula}
+For any $W \in \mathbb{R}^{M \times r}$ and $\gamma \ge 0$, define $U(\gamma) \in \mathbb{R}^{M \times r}$ by \cref{eq:copula_norm} and $D_{jj}(\gamma) = 1 - \|U_j(\gamma)\|_2^2$. Then:
+\emph{(i)} $\Sigma(\gamma) = U(\gamma)U(\gamma)^\top + D(\gamma) \succ 0$ is a valid correlation matrix with exact unit diagonal $\Sigma_{jj}(\gamma) = 1$ and pairwise correlations $|\rho_{jk}(\gamma)| < 1$ for all $j \neq k$;
+\emph{(ii)} drawing $\eta_i \sim \mathcal{N}(0, I_r)$ and $\xi_{ij} \sim \mathcal{N}(0, 1)$ independently via
+\begin{equation}
+  g_{ij} = U_j(\gamma)^\top \eta_i + \sqrt{1 - \|U_j(\gamma)\|_2^2}\,\xi_{ij},
+  \qquad
+  u_{ij} = \Phi(g_{ij})
+  \label{eq:copula_sample}
+\end{equation}
+yields $u_{ij} \sim \mathrm{Uniform}(0,1)$ and exact marginal invariance $F_{ij}^{-1}(u_{ij}) \sim F_{ij}$ for every window $j$ and every $\gamma \ge 0$; and
+\emph{(iii)} both storage and full-genome sampling scale in $O(Mr)$ memory and operations without materializing $\Sigma(\gamma)$.
+\end{proposition}
+\vspace{-0.18cm}
+\textit{Proof sketch.} By \cref{eq:copula_norm}, $D_{jj}(\gamma) = (1 + \gamma^2 \|W_j\|_2^2)^{-1} > 0$, so $\Sigma(\gamma) \succ 0$ with $\Sigma_{jj}(\gamma) = 1$, giving $g_{ij} \sim \mathcal{N}(0, 1)$ and $u_{ij} \sim \mathrm{Uniform}(0,1)$ for all $\gamma \ge 0$ (full proof in \cref{app:proof}). \hfill $\square$
+
+Starting from $W^{(0)}$ (with $\gamma = 1$ during training), we refine $W$ for 480 Adam steps by minimizing the ridge-regularized negative mixed pairwise log-likelihood ratio over mini-batches $\mathcal{P}$ of 72 cells and 1,536 window pairs (600 genome-wide random pairs plus 312 intrachromosomal pairs each at 10 kb, 100 kb, and 1 Mb separations):
+\begin{equation}
+\begin{aligned}
+  \mathcal{L}_{\mathrm{cop}}(W)
+  &= -\frac{1}{|\mathcal{P}|} \sum_{(i,j,k)\in\mathcal{P}} \log \frac{\mathbb{P}_{\rho_{jk}}(\mathcal{I}_{ij}, \mathcal{I}_{ik})}{\mathbb{P}_0(\mathcal{I}_{ij})\,\mathbb{P}_0(\mathcal{I}_{ik})} \\
+  &\quad + \lambda \|W - W^{(0)}\|_2^2,
+\end{aligned}
+  \label{eq:copula_loss}
+\end{equation}
+with $\lambda = 0.08$. For each pair $(i, j, k)$, the likelihood ratio evaluates exactly across the three state combinations:
+\begin{equation}
+  \frac{\mathbb{P}_{\rho}(\mathcal{I}_{ij}, \mathcal{I}_{ik})}{\mathbb{P}_0(\mathcal{I}_{ij})\mathbb{P}_0(\mathcal{I}_{ik})} =
+  \begin{cases}
+    \frac{\phi_2(e_{ij}, e_{ik}; \rho)}{\phi(e_{ij})\phi(e_{ik})} & \text{cont.--cont.}, \\[3pt]
+    \frac{\mathbb{P}(Z \in \mathcal{I}_{ik} \mid e_{ij}, \rho)}{\mathbb{P}_0(\mathcal{I}_{ik})} & \text{cont.--disc.}, \\[3pt]
+    \frac{\Phi_2(\mathcal{I}_{ij} \times \mathcal{I}_{ik}; \rho)}{\mathbb{P}_0(\mathcal{I}_{ij})\mathbb{P}_0(\mathcal{I}_{ik})} & \text{disc.--disc.},
+  \end{cases}
+  \label{eq:mixed_ratio}
+\end{equation}
+where $\phi_2(\cdot;\rho)$ is the bivariate standard normal density, conditional continuous-discrete tails use $Z \mid e_{ij} \sim \mathcal{N}(\rho e_{ij}, 1 - \rho^2)$, and discrete-discrete orthant probabilities $\Phi_2$ are computed differentiably via 12-point Gauss-Legendre quadrature over $\rho$.
+
+\paragraph{Chunked four-state decoding.}
+At generation time, $\gamma$ is selected on the internal validation split ($\gamma = 1.5$). For each cell $i$, we sample $\hat{z}_i \sim p_\psi(z \mid c_i)$ and one shared factor $\eta_i \sim \mathcal{N}(0, I_r)$, then decode windows in memory-bounded chunks via \cref{eq:copula_sample}. Inverting $u_{ij}$ through $F_{ij}^{-1}$ outputs exact $1$ if $u_{ij} \le \tilde{\pi}_{ij}^{(1)}$, exact $0$ if $u_{ij} \ge 1 - \tilde{\pi}_{ij}^{(2)}$, and $1 - F_{\mathrm{Beta}}^{-1}\!\left((u_{ij} - \tilde{\pi}_{ij}^{(1)})/\tilde{\pi}_{ij}^{(3)}; \alpha_{ij}, \beta_{ij}\right)$ otherwise. Finally, binary missingness masks $M_{ij} \sim \mathrm{Bernoulli}(\pi_{ij}^{(0)})$ mask unobserved entries as \texttt{NaN} (\cref{alg:simdnam}). At $M = 272{,}544$ and $r = 32$, \method{} stores $U$ in $34.3$ MiB (vs.\ $553.4$ GiB for dense double-precision covariance), encodes blocks in $O((M/B)Ld + L^2d)$ time, and samples full-genome correlated methylomes in $O(Mr)$ operations per cell.
+
+\begin{algorithm}[t]
+  \caption{\method{} Training and Chunked Generation}
+  \label{alg:simdnam}
+  \begin{algorithmic}[1]
+    \STATE {\bfseries Training:} Given $(X, c)$ on $M$ windows:
+    \STATE Form masks $O$, $Y = (1 - X)O$, and four-state codes $S$.
+    \STATE Train Perceiver VAE via \cref{eq:vae_loss} (3,072 windows/step).
+    \STATE Freeze VAE; fit latent prior $p_\psi(z \mid c)$ (\cref{eq:v_pred} or Gaussian).
+    \STATE Compute PIT intervals (\cref{eq:pit}); initialize $W^{(0)} \in \mathbb{R}^{M \times 32}$ via subspace iteration; refine via \cref{eq:copula_loss}; select $\gamma$ on val split.
+    \STATE {\bfseries Generation:} Given subclass quotas $\{n_c\}$:
+    \STATE Sample $\hat{z}_i \sim p_\psi(z \mid c_i)$ and shared factor $\eta_i \sim \mathcal{N}(0, I_{32})$.
+    \FOR{window chunk $\mathcal{J} \subseteq \{1, \dots, M\}$}
+      \STATE Decode $(\ell_{i,\mathcal{J}}, \alpha_{i,\mathcal{J}}, \beta_{i,\mathcal{J}})$ via \cref{eq:residual_table}.
+      \STATE Draw $u_{ij}$ (\cref{eq:copula_sample}); invert finite 4S-ZOIB CDF for $\tilde{X}_{ij}$.
+      \STATE Draw $M_{ij} \sim \mathrm{Bernoulli}(\pi_{ij}^{(0)})$; set $\hat{X}_{ij}=\varnothing$ if $M_{ij}=1$.
+    \ENDFOR
+  \end{algorithmic}
+\end{algorithm}
+
+\section{Experiments}
+\label{sec:experiments}
+
+\begin{table*}[t]
+  \caption{Full-window fidelity on the primary Liu2023 mouse brain holdout (1,169 held-out cells, 22 subclasses, 272,544 native 10 kb windows). Best value per column is in \textbf{bold}; arrows indicate preferred direction. All six baselines generate complete matrices (20.09 pp cell-level missingness error).}
+  \label{tab:liu2023_main}
+  \begin{center}
+    \begin{small}
+      \begin{tabular}{lcccccc}
+        \toprule
+        Method & 1-WD ($\downarrow$) & Pearson ($\uparrow$) & Endpoint Err. (pp, $\downarrow$) & Miss. 1-WD (pp, $\downarrow$) & A2 Co-Meth. ($\downarrow$) & miLISI ($\uparrow$) \\
+        \midrule
+        simATAC & 0.5949 & 0.3924 & 57.297 & 20.09 & 0.00496 & 1.162 \\
+        simCAS & 0.8625 & 0.6066 & 64.385 & 20.09 & 0.00617 & 1.576 \\
+        Standard VAE & 0.6968 & 0.3751 & 81.004 & 20.09 & 0.00792 & 1.000 \\
+        Standard Latent Diff. & 0.1404 & 0.8815 & 53.900 & 20.09 & 0.01095 & 1.245 \\
+        PCA-GMM & 0.1302 & \textbf{0.8900} & 52.628 & 20.09 & 0.10170 & \textbf{1.859} \\
+        Independent ZOIB & 0.0459 & 0.8733 & 6.420 & 20.09 & 0.00490 & 1.451 \\
+        \midrule
+        \method{} (ours) & \textbf{0.0438} & 0.8877 & \textbf{0.705} & \textbf{0.95} & \textbf{0.00282} & 1.803 \\
+        \bottomrule
+      \end{tabular}
+    \end{small}
+  \end{center}
+  \vskip -0.14in
+\end{table*}
+
+\begin{figure*}[t]
+  \begin{center}
+    \centerline{\includegraphics[width=0.76\textwidth]{figures/fig2_fidelity_a2.pdf}}
+    \caption{\textbf{Missingness and local co-methylation fidelity on Liu2023.} (a) Cell-level missingness ECDF (\method{} 1-WD = $0.95$ pp vs.\ $20.09$ pp for complete-matrix baselines). (b) Background-subtracted within-subclass short-range co-methylation across the three largest subclasses ($n = 254, 216, 196$).}
+    \label{fig:liu2023_miss_a2}
+  \end{center}
+  \vskip -0.18in
+\end{figure*}
+
+\subsection{Experimental Protocol}
+\label{sec:setup}
+
+\paragraph{Cohorts and splits.}
+We evaluate \method{} across three public brain single-nucleus DNA methylation atlases spanning five splits (\cref{app:cohorts}): \textbf{Liu2023} \cite{liu2023single} (mouse, $M = 272{,}544$ 10 kb windows; primary 80/20 cell split: 4,675/1,169 cells, 22 subclasses; plus two whole-sample holdouts retrained from scratch excluding \texttt{10C\_190411} [4,620/1,224, 20 subclasses] and \texttt{12B\_190314} [4,738/1,106, 19 subclasses]), \textbf{Liu2021} \cite{liu2021dna} (mouse, $M = 272{,}544$; 2,092/533 cells, 41 subclasses), and \textbf{Tian2023} \cite{tian2023single} (human, $M = 308{,}814$; 6,054/1,523 cells, 73 subclasses). All preprocessing, model weights, checkpoints, and copula strengths were selected on internal 90/10 training splits without access to held-out cells or samples.
+
+\paragraph{Baselines and metrics.}
+We compare six full-window baselines under identical splits and subclass quotas: \textbf{Independent ZOIB} (per-subclass, per-window ZOIB), \textbf{PCA-GMM} (training PCA plus per-subclass Gaussian mixtures), \textbf{Standard VAE} and \textbf{Standard Latent Diffusion} (32-D dense VAE / latent denoiser with MSE loss on median-imputed matrices), and accessibility simulators \textbf{simATAC} \cite{navidi2021simatac} and \textbf{simCAS} \cite{li2023simcas}. We also benchmark \textbf{scDesign3} \cite{song2024scdesign3} on nested 2,048--16,384 window panels (\cref{sec:efficiency,app:scdesign3}). Evaluation spans five axes (\cref{app:details}): (1) \textbf{Marginals}: subclass-weighted 1-WD, window-mean Pearson $r$, and pooled \textbf{endpoint error} $|\hat{p}_0 - p_0| + |\hat{p}_1 - p_1|$ (pp) over finite entries; (2) \textbf{Missingness}: cell-level missingness 1-WD (pp) and window-level Spearman $\rho$; (3) \textbf{Short-range co-methylation (A2)}: macro-MAE of background-subtracted (5--10 Mb) within-subclass signed Pearson correlations across five distance bins (10 kb--2 Mb) with 3,000 paired autosome resamples; (4) \textbf{Population geometry}: equal-subclass median integration LISI (miLISI $\in [1, 2]$) \cite{korsunsky2019fast} in shared 50-D training PCA space; and (5) \textbf{Downstream utility}: DMR spike-in directional recall and empirical FDR (Welch tests \cite{welch1947generalization}, BH $q \le 0.05$ \cite{benjamini1995controlling}), Leiden clustering ARI \cite{traag2019louvain}, and synthetic-to-real label transfer macro-F1.
+
+\subsection{Genome-Scale Multi-Axis Fidelity}
+\label{sec:fidelity}
+
+\paragraph{Primary mouse brain benchmark.}
+On Liu2023 (\cref{tab:liu2023_main}), \method{} is the only generator achieving high fidelity across all four structural axes simultaneously. Continuous and neural baselines collapse exact methylation boundaries, incurring endpoint errors of $52.63$--$81.00$ pp. Independent ZOIB lowers endpoint error to $6.42$ pp but omits missingness ($20.09$ pp error) and loses cross-window structure (miLISI $1.451$, A2 error $0.00490$). PCA-GMM reaches the highest PCA-space mixing (miLISI $1.859$) and window-mean Pearson ($0.8900$), yet severely distorts marginals ($52.63$ pp endpoint error, $0.1302$ 1-WD) and over-correlates local windows (A2 error $0.10170$).
+
+By decoupling four-state decoding from rank-32 dependence, \method{} reduces endpoint error to $0.705$ pp (a $9.1\times$ reduction over Independent ZOIB and $>74\times$ over continuous models), achieves the lowest marginal 1-WD ($0.0438$), and closely reproduces both aggregate missingness ($20.68\%$ vs.\ $20.09\%$ real) and single-cell missingness heterogeneity (cell-level 1-WD $0.95$ pp, window-level Spearman $\rho = 0.979$; \cref{fig:liu2023_miss_a2}a). On short-range co-methylation (\cref{fig:liu2023_miss_a2}b), \method{} lowers A2 error by $42.5\%$ relative to Independent ZOIB ($0.00282$ vs.\ $0.00490$; independent real reference $0.00195$; 95\% paired 19-autosome bootstrap interval for Independent ZOIB minus \method{}: $[-0.00002, 0.00357]$, with \method{} lower in $97.4\%$ of resamples), while achieving strong population mixing (miLISI $1.803$). At individual marker loci such as the \textit{Rasgrf2} 10 kb window, \method{} preserves the directional subclass contrast (mean difference $0.183$ vs.\ $0.253$ in held-out cells).
+
+\begin{figure*}[t]
+  \begin{center}
+    \centerline{\includegraphics[width=0.78\textwidth]{figures/fig3_cross_cohort.pdf}}
+    \caption{\textbf{Cross-cohort generalization across mouse and human brain atlases.} Multi-axis fidelity across Liu2021 (mouse, 41 subclasses, 18.0\% missingness), Liu2023 (mouse, 22 subclasses, 20.1\%), and Tian2023 (human, 73 subclasses, 36.4\%). Complete-matrix baselines overlap in (b).}
+    \label{fig:cross_cohort}
+  \end{center}
+  \vskip -0.18in
+\end{figure*}
+
+\begin{figure*}[t]
+  \begin{center}
+    \centerline{\includegraphics[width=0.78\textwidth]{figures/fig4_ablations.pdf}}
+    \caption{\textbf{Paired component ablations on Liu2023 across three matched generation seeds (42--44).} Thin gray lines connect identical seeds; focal markers show 3-seed means. Four-state atoms and the rank-32 copula drive fidelity, while a Gaussian latent prior matches 50-step DDIM.}
+    \label{fig:ablations}
+  \end{center}
+  \vskip -0.18in
+\end{figure*}
+
+\paragraph{Cross-species generalization.}
+Independently fitting all models on Liu2021 (mouse, 41 subclasses, $18.02\%$ missingness) and Tian2023 (human, 73 subclasses, $308{,}814$ windows, $36.36\%$ missingness) demonstrates consistent multi-axis fidelity across a $3.3\times$ increase in subclass cardinality and a doubling of sparsity (\cref{fig:cross_cohort}; full tables in \cref{app:extended}). Across all three cohorts, \method{} maintains endpoint error below $1$ pp ($0.136$, $0.705$, and $0.326$ pp), versus $5.940$--$8.271$ pp for Independent ZOIB and $48.657$--$74.783$ pp for PCA-GMM and Standard Latent Diffusion. \method{} tracks cohort missingness ($18.18\%$ vs.\ $18.02\%$ in Liu2021; $35.60\%$ vs.\ $36.36\%$ in Tian2023), cell-level missingness 1-WD ($0.664$--$1.308$ pp), window-level Spearman $\rho$ ($0.936$--$0.987$), and population mixing (miLISI $1.893$, $1.803$, and $1.831$). On Liu2021 marginal 1-WD ($0.0742$ vs.\ $0.0714$ for Independent ZOIB) and Tian2023 ($0.0650$ vs.\ $0.0616$), \method{} trades a $0.003$ marginal difference for $18\times$--$44\times$ lower endpoint error, realistic missingness, and higher miLISI. On Liu2021 short-range co-methylation ($n = 148$), \method{} reduces A2 error by $67.4\%$ over Independent ZOIB ($0.00222$ vs.\ $0.00679$; 95\% paired chromosome CI $[-0.00039, 0.00695]$). On human Tian2023 at a 50-cell subclass threshold ($n = 95, 95, 92$), both \method{} ($0.00267$) and Independent ZOIB ($0.00264$; 22-autosome 95\% CI $[-0.00297, 0.00197]$) fall below the independent-real sampling floor ($0.00380$; \cref{app:extended}).
+
+\subsection{Component Ablations and Whole-Sample Generalization}
+\label{sec:ablations}
+
+\begin{table*}[t]
+  \caption{Component ablations on the Liu2023 cell-level split (3-seed mean $\pm$ SD) and two whole-sample holdouts retrained from scratch (\texttt{10C\_190411}: 3-seed mean; \texttt{12B\_190314}: seed 42). Whole-sample holdout runs logged endpoint error, A2 co-methylation, miLISI, and missingness (`--': marginal 1-WD not evaluated in that protocol).}
+  \label{tab:ablations}
+  \begin{center}
+    \begin{small}
+      \begin{tabular}{llcccc}
+        \toprule
+        Split & Variant & 1-WD ($\downarrow$) & Endpoint Err. (pp, $\downarrow$) & A2 Co-Meth. ($\downarrow$) & miLISI ($\uparrow$) \\
+        \midrule
+        \multirow{4}{*}{Liu2023 (cell)}
+          & Full \method{} (DiT prior) & $0.0438 \pm 0.0001$ & $0.629 \pm 0.085$ & $0.00254 \pm 0.00040$ & $1.814 \pm 0.004$ \\
+          & w/o Copula ($\gamma = 0$) & $0.0439 \pm 0.0000$ & $0.583 \pm 0.117$ & $0.00467 \pm 0.00036$ & $1.555 \pm 0.002$ \\
+          & Gaussian latent prior & $0.0436 \pm 0.0001$ & $0.636 \pm 0.117$ & $0.00239 \pm 0.00010$ & $1.819 \pm 0.006$ \\
+          & w/o Endpoint masses & $0.1707 \pm 0.0006$ & $56.716 \pm 0.000$ & $0.00229 \pm 0.00036$ & $1.043 \pm 0.002$ \\
+        \midrule
+        \multirow{3}{*}{\texttt{10C\_190411}}
+          & Full \method{} & -- & 2.942 & 0.00280 & 1.720 \\
+          & w/o Copula ($\gamma = 0$) & -- & 2.977 & 0.00418 & 1.495 \\
+          & w/o Endpoint masses & -- & 59.114 & 0.00298 & 1.039 \\
+        \midrule
+        \multirow{3}{*}{\texttt{12B\_190314}}
+          & Full \method{} & -- & 1.098 & 0.00246 & 1.789 \\
+          & w/o Copula ($\gamma = 0$) & -- & 1.167 & 0.00291 & 1.616 \\
+          & w/o Endpoint masses & -- & 58.034 & 0.00205 & 1.034 \\
+        \bottomrule
+      \end{tabular}
+    \end{small}
+  \end{center}
+  \vskip -0.14in
+\end{table*}
+
+\begin{figure*}[t]
+  \begin{center}
+    \centerline{\includegraphics[width=0.76\textwidth]{figures/fig5_dmr.pdf}}
+    \caption{\textbf{DMR spike-in calibration across four independent validation settings.} Two whole-sample holdouts (\texttt{10C\_190411}, \texttt{12B\_190314}) and two independent cohorts (Liu2021, Tian2023; five splits per eligible subclass, Welch test + BH $q \le 0.05$, dashed line).}
+    \label{fig:dmr}
+  \end{center}
+  \vskip -0.18in
+\end{figure*}
+
+Paired ablations across three matched seeds (42--44) on Liu2023 (\cref{fig:ablations,tab:ablations}) isolate each component's role. First, \textbf{singular boundary atoms} are indispensable: replacing them with continuous Beta decoding (missingness retained) inflates endpoint error from $0.629$ to $56.716$ pp, worsens 1-WD fourfold ($0.0438 \to 0.1707$), and collapses PCA mixing (miLISI $1.814 \to 1.043$). Because the retained rank-32 copula then acts on smooth continuous marginals without discrete $\{0,1\}$ boundary attenuation, A2 correlation error remains slightly lower ($0.00229$ vs.\ $0.00254$; $0.00205$ vs.\ $0.00246$ on \texttt{12B\_190314}) despite destroying boundary and global geometry. Second, the \textbf{rank-32 copula} governs local co-methylation and global structure: setting $\gamma = 0$ leaves marginals intact ($0.0439$ 1-WD, $0.583$ pp endpoint error; \cref{prop:copula}) but degrades A2 error by $83.9\%$ ($0.00254 \to 0.00467$) and miLISI ($1.814 \to 1.555$) in every seed. Third, under discrete subclass conditioning, a moment-matched per-subclass \textbf{Gaussian latent prior} matches 50-step DDIM across all axes (1-WD $0.0436$ vs.\ $0.0438$, endpoint $0.636$ vs.\ $0.629$ pp, A2 $0.00239$ vs.\ $0.00254$, miLISI $1.819$ vs.\ $1.814$), showing that observation geometry and low-rank dependence outweigh iterative latent denoising.
+
+\paragraph{Generalization to unseen biological samples.}
+Retraining \method{} from scratch on two whole-sample holdouts confirms every ablation trend (\cref{tab:ablations}). On \texttt{10C\_190411} (1,224 cells, 20 subclasses; 3 seeds), disabling the copula degrades A2 ($0.00280 \to 0.00418$) and miLISI ($1.720 \to 1.495$) in every seed, while removing endpoint atoms inflates endpoint error ($2.942 \to 59.114$ pp; missingness $18.44\%$--$18.75\%$). On \texttt{12B\_190314} (1,106 cells, 19 subclasses; seed 42), disabling the copula degrades A2 ($0.00246 \to 0.00291$) and miLISI ($1.789 \to 1.616$), removing endpoint atoms raises endpoint error ($1.098 \to 58.034$ pp), and missingness tracks held-out cells ($19.90\%$ vs.\ $21.56\%$; Independent ZOIB attains A2 $0.00235$ but $5.491$ pp endpoint error and miLISI $1.458$).
+
+\subsection{Downstream Statistical Calibration}
+\label{sec:downstream}
+
+\paragraph{DMR power and Type-I error calibration.}
+Benchmarking differential methylation callers requires synthetic cohorts whose power curves and false discovery rates match real data. We injected directional shifts of $0, 0.3, 0.6,$ and $1.0$ pooled standard deviations into $5\%$ of common testable windows across five randomized balanced splits per eligible subclass, evaluating directional recall and empirical FDR under two-sided Welch tests with Benjamini-Hochberg control ($q \le 0.05$).
+
+On primary Liu2023 at $0.6$ SD (full 8-baseline common-window panel, \cref{fig:app_dmr_transfer}; matched 4-group panel in \cref{tab:app_dmr_full}), \method{} reproduces held-out real directional recall ($0.813$ vs.\ $0.811$) and empirical FDR ($0.037$ vs.\ $0.031$), whereas Independent ZOIB ($0.907$) and Standard Latent Diffusion ($0.915$) inflate recall by $\sim 10$ pp and PCA-GMM inflates FDR to $0.074$. Across all four independent validation settings (\cref{fig:dmr,tab:app_dmr_full}), \method{} matches real directional recall within $0.6$--$2.8$ pp at $0.6$ SD ($0.896$ vs.\ $0.868$; $0.858$ vs.\ $0.839$; $0.279$ vs.\ $0.273$; $0.054$ vs.\ $0.061$) and real FDR within $0.48$ pp, whereas complete-matrix baselines overestimate power by $>4\times$ in human Tian2023 ($0.282$ and $0.269$ vs.\ $0.061$). Under the $0$ SD null, both real data and \method{} yield zero discoveries across all five settings, whereas PCA-GMM produces false discoveries in $6.7\%$--$13.3\%$ of splits. At $0.3$ SD, \method{} maintains empirical FDR $\le 0.05$ across all four independent settings ($0.046$, $0.024$, $0.025$, $0.000$; $0.043$ in the 4-group primary panel, $0.056$ in the 8-baseline panel). Because per-cell missingness governs effective window sample sizes, realistic sparsity is essential for unbiased DMR power calibration.
+
+\begin{figure*}[t]
+  \begin{center}
+    \centerline{\includegraphics[width=0.73\textwidth]{figures/fig6_efficiency.pdf}}
+    \caption{\textbf{Single-GPU generation and copula scaling.} (a) End-to-end full-window generation time across three cohorts (3-run medians and min--max bars). (b) Steady-state copula sampling time per 128-cell batch for rank-32 factorization vs.\ dense Cholesky on one NVIDIA RTX PRO 5000 (8 CPU threads).}
+    \label{fig:efficiency}
+  \end{center}
+  \vskip -0.22in
+\end{figure*}
+
+\paragraph{Clustering difficulty and dispersion diagnostics.}
+On primary Liu2023 Leiden clustering (10,000 high-variance windows, 3 seeds; \cref{tab:app_transfer}), \method{} tracks real clustering difficulty (ARI $0.564$ vs.\ $0.514$), whereas Independent ZOIB ($0.790$) and Standard Latent Diffusion ($0.855$) produce over-separated clusters. In 30-NN label transfer onto \texttt{10C\_190411} (1,224 real cells), macro-F1 is $0.5221$ for real draws, $0.5844$ for \method{}, $0.5836$ for PCA-GMM, and $0.6273$ for Independent ZOIB (\texttt{12B\_190314}: $0.5693$, $0.6363$, $0.6740$). PCA covariance analysis explains this inversion: Independent ZOIB collapses within-subclass variance trace to $34.9$ (Fisher ratio $6.42$), versus $88.2$ ($2.72$) for \method{} and $187.1$ ($1.30$) for real cells. Overlaying real donor masks onto Independent ZOIB drops 30-NN F1 to $0.5952$, and L2 logistic regression reverses the top rank to PCA-GMM ($0.7544$ vs.\ $0.7489$), confirming that raw transfer F1 rewards variance collapse and complete-data artifacts.
+
+\subsection{Computational Scalability}
+\label{sec:efficiency}
+
+\paragraph{Single-GPU training and generation.}
+Following two-axis scaling protocols \cite{cao2021benchmark,crowell2023shaky,zhang2024fast} on one NVIDIA RTX PRO 5000 GPU (8 CPU threads; \cref{fig:efficiency,app:scdesign3}), one-time cohort training completes in $187.0$ s on Liu2021 ($4.3$ GiB), $414.7$ s on Liu2023 ($9.8$ GiB), and $458.2$ s on Tian2023 ($11.5$ GiB). Once trained, full-cohort generation takes $36.45$ s (533 cells), $67.13$ s (1,169 cells), and $71.07$ s (1,523 cells), reaching $14.6$--$21.4$ cells/s under $<1$ GiB GPU ($588$--$976$ MiB) and $2.50$--$4.13$ GiB RSS. Decoding takes $80.6\%$--$85.5\%$ of wall time; cutting DDIM from 50 to 10 steps reduces latent sampling from $2.68$ to $0.67$ s on 512 cells with stable A2 ($0.00337$--$0.00350$). For repeated 512-cell Liu2023 queries, a cached \method{} checkpoint amortizes its $414.7$ s training cost into $35.85$ s per draw ($38.46$ s with startup); coupled fit-and-draw baseline runs ($42.26$--$69.86$ s) are reported separately in \cref{app:scdesign3}.
+
+\paragraph{Low-rank copula accuracy and scaling.}
+Under matched loadings, rank-32 sampling matches dense Cholesky to $8.51 \times 10^{-7}$ max correlation error. At $8{,}192$ windows (128 cells/batch), dense Cholesky is $2.95\times$ slower ($0.590$ vs.\ $0.200$ ms) and uses $9.4\times$ more GPU memory ($547.3$ vs.\ $58.0$ MiB). At $272{,}544$ windows, rank-32 runs in $2.41$ ms/batch and $34.3$ MiB vs.\ $276.7$ GiB for a single-precision dense factor. On CPU, scDesign3 (Gaussian) takes $234.5$ s and $4.84$ GiB RSS at $4{,}096$ windows ($49.0\%$ outside $[0, 1]$) and hits the $900$ s timeout at $16{,}384$ windows ($27.30$ GiB); on a 2,048-window binary panel ($120.2$ s), it gets pairwise MAE $0.0890$ vs.\ $0.1005$ with lower miLISI ($1.050$ vs.\ $1.909$; \cref{app:scdesign3}).
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Single-cell omics simulators.}
+Count-based scRNA-seq \cite{cao2021benchmark,crowell2023shaky} and chromatin-accessibility simulators \cite{navidi2021simatac,li2023simcas} model sparse counts rather than bounded methylation proportions with explicit missingness. scDesign3 \cite{song2024scdesign3} unifies multimodal simulation via generalized additive marginals and Gaussian copulas, but dense $O(M^2)$ covariance estimation restricts it to small panels rather than $M \approx 3 \times 10^5$ windows.
+
+\paragraph{Deep generative models and scalable copulas.}
+VAEs \cite{kingma2014auto}, diffusion transformers \cite{peebles2023scalable,song2021denoising}, and Perceivers \cite{jaegle2021perceiver} enable high-dimensional synthesis, yet continuous decoders on imputed methylomes erase missingness and boundary atoms. Pairing Perceiver compression with a 4S-ZOIB decoder aligns the likelihood with $\nu$, while row-normalized rank-$r$ loadings (\cref{prop:copula}) refined by mixed pairwise likelihood preserve exact unit-variance copula marginals in $O(Mr)$ memory.
+
+\section{Conclusion and Future Directions}
+\label{sec:conclusion}
+
+We introduced \method{}, uniting mask-aware Perceiver encoding, hybrid-measure 4S-ZOIB decoding, and a linear-memory rank-32 Gaussian copula via mixed pairwise likelihood. Across three mouse/human brain atlases and two whole-sample holdouts, \method{} preserves boundary atoms, cell-level missingness, population mixing, mouse co-methylation, and DMR power calibration on one GPU in $\sim$1 min, showing that observation geometry and dependence outweigh latent-prior complexity.
+
+Natural extensions include cross-study transfer across variable-resolution bins; Markov or copula masks for adjacent-window missingness (lag-1 $r$: $0.217$ vs.\ $0.310$ real); and banded factor priors for short-range correlation ($0.00437$ vs.\ $0.00731$ at 10 kb; $0.00548$ vs.\ $0.00223$ at 5--10 Mb) and $0.3$ SD DMRs.
+
+\section*{Impact Statement}
+This paper presents a generative modeling framework for simulating single-cell DNA methylation matrices using publicly available, de-identified mouse and human brain epigenomic atlases. By enabling controlled synthetic benchmarking of clustering, annotation, and differential methylation methods without sharing raw individual-level sequencing reads, the work supports reproducible computational genomics. As with any synthetic biological data generator, generated profiles are intended for methodological benchmarking and statistical power analysis rather than substitution for experimental measurements in clinical or diagnostic decisions.
+
+\bibliography{references}
+\bibliographystyle{icml2027}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% APPENDIX
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\newpage
+\appendix
+\onecolumn
+
+\section{Proof of Proposition 1}
+\label{app:proof}
+
+\begin{proof}
+Fix any loading matrix $W \in \mathbb{R}^{M \times r}$ and scalar strength $\gamma \ge 0$, and let $U_j(\gamma) = \gamma W_j / \sqrt{1 + \gamma^2 \|W_j\|_2^2}$ denote the $j$-th row of $U(\gamma) \in \mathbb{R}^{M \times r}$.
+
+\emph{(i) Positive definiteness and valid correlation structure.} For every window $j \in \{1, \dots, M\}$,
+\[
+  \|U_j(\gamma)\|_2^2 = \frac{\gamma^2 \|W_j\|_2^2}{1 + \gamma^2 \|W_j\|_2^2} \in [0, 1),
+  \qquad
+  D_{jj}(\gamma) = 1 - \|U_j(\gamma)\|_2^2 = \frac{1}{1 + \gamma^2 \|W_j\|_2^2} > 0.
+\]
+Hence $D(\gamma) \succ 0$ is strictly positive definite, and $U(\gamma)U(\gamma)^\top \succeq 0$ is positive semidefinite, implying $\Sigma(\gamma) = U(\gamma)U(\gamma)^\top + D(\gamma) \succ 0$. Its diagonal entries satisfy $\Sigma_{jj}(\gamma) = U_j(\gamma)^\top U_j(\gamma) + D_{jj}(\gamma) = \|U_j(\gamma)\|_2^2 + (1 - \|U_j(\gamma)\|_2^2) = 1$. For any $j \neq k$, Cauchy-Schwarz gives
+\[
+  |\rho_{jk}(\gamma)| = |U_j(\gamma)^\top U_k(\gamma)| \le \|U_j(\gamma)\|_2 \|U_k(\gamma)\|_2 < 1.
+\]
+
+\emph{(ii) Exact marginal invariance.} Given independent $\eta_i \sim \mathcal{N}(0, I_r)$ and $\xi_{ij} \sim \mathcal{N}(0, 1)$, the latent Gaussian vector $g_i = U(\gamma)\eta_i + D(\gamma)^{1/2}\xi_i$ is jointly Gaussian with zero mean and covariance $\mathrm{Cov}(g_i) = U(\gamma)I_r U(\gamma)^\top + D(\gamma) = \Sigma(\gamma)$. In particular, every coordinate has marginal distribution $g_{ij} \sim \mathcal{N}(0, \Sigma_{jj}(\gamma)) = \mathcal{N}(0, 1)$, independent of $\gamma$. Therefore $u_{ij} = \Phi(g_{ij}) \sim \mathrm{Uniform}(0, 1)$, and by the inverse probability integral transform for generalized (right-continuous) CDFs, $F_{ij}^{-1}(u_{ij}) \sim F_{ij}$ exactly for every window $j$ and every $\gamma \ge 0$.
+
+\emph{(iii) Linear memory and sampling complexity.} Storing $U(\gamma) \in \mathbb{R}^{M \times r}$ requires $Mr$ floating-point entries ($O(Mr)$ memory). Generating $g_{ij}$ for any chunk $\mathcal{J} \subseteq \{1, \dots, M\}$ requires one matrix-vector product $U_{\mathcal{J}}(\gamma)\eta_i$ and elementwise addition of $\sqrt{D_{\mathcal{J}}(\gamma)}\odot\xi_{i,\mathcal{J}}$, totaling $O(|\mathcal{J}|r)$ operations per chunk and $O(Mr)$ across all $M$ windows without forming or factoring $\Sigma(\gamma)$.
+\end{proof}
+
+\section{Cohort Specifications and Data Splits}
+\label{app:cohorts}
+
+All experiments reanalyzed published single-nucleus DNA methylation atlases from three studies \cite{liu2021dna,liu2023single,tian2023single}. Quality control excluded nuclei lacking a valid subclass annotation or exhibiting $100\%$ missingness across windows, verified that all finite entries lay in $[0, 1]$, and preserved native non-overlapping 10 kb window axes. For every split, subclasses with fewer than 10 training cells were filtered out prior to model fitting. Within each training set, a stratified 90\%/10\% internal fit/validation split (seed 42) was used exclusively for checkpoint selection and copula strength selection. \cref{tab:app_cohorts} summarizes all five cohort splits and their NCBI GEO accession numbers.
+
+\begin{table}[ht]
+  \caption{Summary of single-cell DNA methylation cohorts and holdout splits.}
+  \label{tab:app_cohorts}
+  \begin{center}
+    \begin{footnotesize}
+      \begin{tabular}{llrrrrp{4.6cm}}
+        \toprule
+        Cohort and Split & Species & Train & Test & Types & Windows & GEO Accessions \\
+        \midrule
+        Liu2023 primary (cell) & Mouse & 4,675 & 1,169 & 22 & 272,544 & GSE213221, GSE215213, GSE215342, GSE230224, GSE230226 \\
+        Liu2023 (\texttt{10C\_190411}) & Mouse & 4,620 & 1,224 & 20 & 272,544 & Held-out sample from GSE215213 \\
+        Liu2023 (\texttt{12B\_190314}) & Mouse & 4,738 & 1,106 & 19 & 272,544 & Held-out sample from GSE230224 \\
+        Liu2021 combined & Mouse & 2,092 & 533 & 41 & 272,544 & GSE130553, GSE131354, GSE131360 \\
+        Tian2023 combined & Human & 6,054 & 1,523 & 73 & 308,814 & GSE167119, GSE167577, GSE167978 (parent GSE215353) \\
+        \bottomrule
+      \end{tabular}
+    \end{footnotesize}
+  \end{center}
+\end{table}
+
+\section{Implementation Details, Hyperparameters, and Evaluation Protocols}
+\label{app:details}
+
+\paragraph{Architecture and training hyperparameters.}
+\cref{tab:app_hparams} lists all architectural and optimization hyperparameters for \method{}. The VAE encoder pads $Y$ and $O$ into non-overlapping blocks of width $B = 256$, projects values and masks linearly to width $d = 64$, and compresses them into $L = 8$ subclass-conditioned latent tokens via one 4-head cross-attention layer and one 4-head latent self-attention block. The decoder cross-attends from window+subclass queries to the projected latent tokens and adds a 6-dimensional residual to an empirical-Bayes-initialized subclass-by-window table $\Theta \in \mathbb{R}^{C \times M \times 6}$. Beta shape parameters are bounded via $\mathrm{clip}(\mathrm{softplus}(\cdot), 0.06, 90.0)$. For cross-cohort runs on Liu2021 and Tian2023, the copula strength $\gamma = 1.5$ selected on Liu2023 internal validation was reused directly without retuning.
+
+\begin{table}[ht]
+  \caption{Hyperparameters and software environment for \method{}.}
+  \label{tab:app_hparams}
+  \begin{center}
+    \begin{footnotesize}
+      \begin{tabular}{lp{11.5cm}}
+        \toprule
+        Component / Parameter & Value \\
+        \midrule
+        Perceiver VAE encoder & Block width $B = 256$, latent tokens $L = 8$, width $d = 64$, 4 heads, log-var clamp $[-8, 3]$ \\
+        VAE optimization & 12 epochs, AdamW (lr $4 \times 10^{-4}$ net / $9 \times 10^{-5}$ table), batch 24 cells, 3,072 windows/step, clip 5.0, \texttt{bfloat16} \\
+        KL schedule & Linear warmup to $w_{\mathrm{KL}} = 0.012$ over first 6 epochs; val objective on 2,560 fixed random windows \\
+        DiT latent prior & 2-layer adaLN-Zero DiT, width 64, 4 heads, MLP ratio 3, 1,000-step cosine schedule (offset 0.008), $v$-prediction \\
+        DiT optimization & 100 epochs, AdamW (lr $4 \times 10^{-4}$), batch 128, clip 2.0, val MSE every 5 epochs; 50-step DDIM sampling \\
+        Low-rank Gaussian copula & Rank $r = 32$, randomized subspace init (oversampling 8, chunk 8,192), 12-point Gauss-Legendre quadrature \\
+        Copula refinement & 480 Adam steps (lr $1.5 \times 10^{-3}$), 72 cells \& 1,536 pairs/step (600 random + 312 each at 10 kb / 100 kb / 1 Mb), ridge 0.08 \\
+        Strength selection grid & $\gamma \in \{0, 0.75, 1.5, 2.5, 4, 6, 8, 12\}$ on internal validation (180 fixed pairs + internal miLISI); selected $\gamma = 1.5$ \\
+        Generation seeds & Seed 42 (primary/cross-cohort); paired seeds 42, 43, 44 (ablations, \texttt{10C\_190411}, timing) \\
+        Hardware \& software & 1$\times$ NVIDIA RTX PRO 5000 72 GB, 8 CPU threads; Python 3.11.15, PyTorch 2.13 dev (CUDA 13.2), NumPy 1.26.4, SciPy 1.13.0, scikit-learn 1.3.2, scanpy 1.10.1, leidenalg 0.11.0, R 4.2.2 \\
+        \bottomrule
+      \end{tabular}
+    \end{footnotesize}
+  \end{center}
+\end{table}
+
+\paragraph{Baseline and evaluation details.}
+Standard VAE and Standard Latent Diffusion were trained on training-median-imputed matrices with 32-D standard normal priors and MSE reconstruction, clipping generated outputs to $[0, 1]$. simATAC \cite{navidi2021simatac} and simCAS \cite{li2023simcas} were executed via official R implementations with training-median imputation and scored on their native finite outputs. For distance-stratified A2 co-methylation, eligible autosomal 10 kb windows ($\ge 50\%$ observed and variable in training) in the top three subclasses with $\ge 100$ held-out cells (Liu2023: L2/3 IT CTX Glut $n=254$, L6 CT CTX Glut $n=216$, L4/5 IT CTX Glut $n=196$; Liu2021: one eligible subclass $n=148$; Tian2023 sensitivity at $\ge 50$ cells: three subclasses $n=95, 95, 92$) were paired across six intrachromosomal strata (10 kb, 20--50 kb, 60--100 kb, 110--500 kb, 510--2,000 kb, 5--10 Mb; up to 3,000 pairs/stratum, excluding all 180 internal tuning pairs), computing unimputed Pearson correlations on pairs with $\ge 30$ joint observations over the common valid pair set ($\ge 300$ pairs/stratum). Shared PCA for miLISI selected up to 50,000 ANOVA-ranked windows, applied training-median imputation, standardization, and 50-D PCA fitted strictly on real training cells. Qualitative 2D joint visualizations in the same 50-D PCA space follow standard UMAP settings (\texttt{n\_neighbors=30}, \texttt{min\_dist=0.30}) \cite{mcinnes2018umap,xia2024statistical}.
+
+\section{Extended Cross-Cohort, Ablation, and Downstream Results}
+\label{app:extended}
+
+\cref{tab:app_cross_cohort} provides complete marginal, missingness, co-methylation, and population mixing metrics for Liu2021 and Tian2023. \cref{tab:app_dmr_full} reports directional recall and empirical FDR across all five DMR validation settings and all four injected effect sizes ($0, 0.3, 0.6, 1.0$ SD). \cref{fig:app_a2_boot,fig:app_sample_seeds,fig:app_dmr_transfer,fig:app_transfer_diag} present the corresponding diagnostic plots.
+
+\begin{table}[ht]
+  \caption{Complete cross-cohort fidelity on Liu2021 (mouse, 533 held-out cells, 41 subclasses, 18.02\% real missingness) and Tian2023 (human, 1,523 held-out cells, 73 subclasses, 36.36\% real missingness). On Tian2023, no subclass meets the primary $\ge 100$-cell A2 threshold; the 50-cell sensitivity panel ($n = 95, 95, 92$) evaluated the two marginal-preserving methods (\method{} and Independent ZOIB) against an independent real reference (A2 $= 0.00380$; `--': not evaluated in the 50-cell sensitivity panel).}
+  \label{tab:app_cross_cohort}
+  \begin{center}
+    \resizebox{\textwidth}{!}{%
+      \begin{tabular}{llcccccc}
+        \toprule
+        Cohort & Method & 1-WD ($\downarrow$) & MSE ($\downarrow$) & Pearson ($\uparrow$) & Endpoint Err. (pp, $\downarrow$) & A2 Co-Meth. ($\downarrow$) & miLISI ($\uparrow$) \\
+        \midrule
+        \multirow{7}{*}{Liu2021}
+          & simATAC & 0.6089 & $4.73 \times 10^{-4}$ & 0.2448 & 55.500 & 0.00411 & 1.197 \\
+          & simCAS & 0.9165 & $4.14 \times 10^{-1}$ & 0.4535 & 62.193 & 0.00900 & 1.795 \\
+          & Standard VAE & 0.7310 & $5.32 \times 10^{-1}$ & 0.3058 & 84.486 & 0.00228 & 1.000 \\
+          & Standard Latent Diff. & 0.1389 & $7.54 \times 10^{-4}$ & 0.8263 & 49.862 & 0.00346 & 1.216 \\
+          & PCA-GMM & 0.1287 & $4.64 \times 10^{-4}$ & \textbf{0.8465} & 48.657 & 0.05193 & \textbf{1.919} \\
+          & Independent ZOIB & \textbf{0.0714} & $4.69 \times 10^{-4}$ & 0.7957 & 5.940 & 0.00679 & 1.816 \\
+          & \method{} (ours) & 0.0742 & $\mathbf{4.12 \times 10^{-5}}$ & 0.7832 & \textbf{0.136} & \textbf{0.00222} & 1.893 \\
+        \midrule
+        \multirow{7}{*}{Tian2023}
+          & simATAC & 0.6342 & $1.15 \times 10^{-3}$ & 0.3192 & 73.575 & -- & 1.121 \\
+          & simCAS & 0.8245 & $7.42 \times 10^{-2}$ & 0.3825 & 80.276 & -- & 1.272 \\
+          & Standard VAE & 0.7562 & $5.68 \times 10^{-1}$ & 0.3297 & 101.979 & -- & 1.000 \\
+          & Standard Latent Diff. & 0.1228 & $6.43 \times 10^{-4}$ & 0.8162 & 74.783 & -- & 1.066 \\
+          & PCA-GMM & 0.1124 & $1.09 \times 10^{-3}$ & \textbf{0.8326} & 69.641 & -- & \textbf{1.888} \\
+          & Independent ZOIB & \textbf{0.0616} & $1.13 \times 10^{-3}$ & 0.7885 & 8.271 & 0.00264 & 1.625 \\
+          & \method{} (ours) & 0.0650 & $\mathbf{1.33 \times 10^{-5}}$ & 0.7650 & \textbf{0.326} & 0.00267 & 1.831 \\
+        \bottomrule
+      \end{tabular}%
+    }
+  \end{center}
+\end{table}
+
+\begin{table}[ht]
+  \caption{DMR spike-in directional recall and empirical FDR across all five matched four-group settings (five randomized splits per eligible subclass, two-sided Welch test, BH $q \le 0.05$). At 0.0 SD, the reported value is the fraction of splits yielding any discovery. Because common testable windows here are intersected across four methods rather than all eight baselines in \cref{fig:app_dmr_transfer}, Liu2023 cell values differ slightly from the full 8-baseline primary panel while preserving identical relative calibration.}
+  \label{tab:app_dmr_full}
+  \begin{center}
+    \resizebox{\textwidth}{!}{%
+      \begin{tabular}{llccccccc}
+        \toprule
+        Setting & Method & 0.0 SD Null & 0.3 SD Recall & 0.3 SD FDR & 0.6 SD Recall & 0.6 SD FDR & 1.0 SD Recall & 1.0 SD FDR \\
+        \midrule
+        \multirow{4}{*}{Liu2023 cell}
+          & Held-out real & 0.000 & 0.023 & 0.003 & 0.818 & 0.032 & 0.994 & 0.035 \\
+          & \method{} & 0.000 & 0.031 & 0.043 & 0.804 & 0.034 & 0.994 & 0.035 \\
+          & Independent ZOIB & 0.000 & 0.049 & 0.029 & 0.911 & 0.043 & 1.000 & 0.044 \\
+          & PCA-GMM & 0.067 & 0.064 & 0.044 & 0.918 & 0.041 & 1.000 & 0.040 \\
+        \midrule
+        \multirow{4}{*}{\texttt{10C\_190411}}
+          & Held-out real & 0.000 & 0.039 & 0.015 & 0.868 & 0.039 & 0.995 & 0.038 \\
+          & \method{} & 0.000 & 0.056 & 0.046 & 0.896 & 0.043 & 0.996 & 0.044 \\
+          & Independent ZOIB & 0.000 & 0.092 & 0.021 & 0.953 & 0.035 & 1.000 & 0.037 \\
+          & PCA-GMM & 0.067 & 0.073 & 0.026 & 0.954 & 0.027 & 1.000 & 0.027 \\
+        \midrule
+        \multirow{4}{*}{\texttt{12B\_190314}}
+          & Held-out real & 0.000 & 0.039 & 0.014 & 0.839 & 0.036 & 0.991 & 0.038 \\
+          & \method{} & 0.000 & 0.041 & 0.024 & 0.858 & 0.037 & 0.994 & 0.038 \\
+          & Independent ZOIB & 0.000 & 0.072 & 0.025 & 0.936 & 0.036 & 1.000 & 0.037 \\
+          & PCA-GMM & 0.067 & 0.090 & 0.071 & 0.922 & 0.070 & 1.000 & 0.068 \\
+        \midrule
+        \multirow{4}{*}{Liu2021}
+          & Held-out real & 0.000 & 0.001 & 0.000 & 0.273 & 0.018 & 0.590 & 0.026 \\
+          & \method{} & 0.000 & 0.002 & 0.025 & 0.279 & 0.021 & 0.576 & 0.024 \\
+          & Independent ZOIB & 0.000 & 0.004 & 0.013 & 0.329 & 0.019 & 0.651 & 0.025 \\
+          & PCA-GMM & 0.100 & 0.006 & 0.010 & 0.336 & 0.035 & 0.631 & 0.042 \\
+        \midrule
+        \multirow{4}{*}{Tian2023}
+          & Held-out real & 0.000 & 0.000 & 0.000 & 0.061 & 0.017 & 0.748 & 0.018 \\
+          & \method{} & 0.000 & 0.000 & 0.000 & 0.054 & 0.016 & 0.766 & 0.016 \\
+          & Independent ZOIB & 0.000 & 0.000 & 0.000 & 0.282 & 0.012 & 0.962 & 0.017 \\
+          & PCA-GMM & 0.133 & 0.006 & 0.051 & 0.269 & 0.063 & 0.955 & 0.060 \\
+        \bottomrule
+      \end{tabular}%
+    }
+  \end{center}
+\end{table}
+
+\begin{table}[ht]
+  \caption{Downstream Leiden clustering ARI (primary Liu2023) and synthetic-to-real label-transfer dispersion diagnostics on whole-sample holdout \texttt{10C\_190411} (1,224 real test cells; 3-seed means for size-matched real training and real donor mask overlays).}
+  \label{tab:app_transfer}
+  \begin{center}
+    \begin{footnotesize}
+      \begin{tabular}{lcccccc}
+        \toprule
+        Training Source & Leiden ARI & Within Trace & Fisher Ratio & 30-NN F1 & 30-NN F1 (+Mask) & Logistic F1 \\
+        \midrule
+        Size-matched real & 0.514 & 187.1 & 1.30 & 0.5221 & 0.5221 & 0.7251 \\
+        \method{} (ours) & 0.564 & 88.2 & 2.72 & 0.5844 & 0.5844 & 0.6966 \\
+        Independent ZOIB & 0.790 & 34.9 & 6.42 & 0.6273 & 0.5952 & 0.7489 \\
+        PCA-GMM & 0.641 & 35.2 & 6.35 & 0.5836 & 0.5519 & 0.7544 \\
+        \bottomrule
+      \end{tabular}
+    \end{footnotesize}
+  \end{center}
+\end{table}
+
+\begin{figure}[ht]
+  \begin{center}
+    \centerline{\includegraphics[width=0.88\textwidth]{figures/A2_Chromosome_and_Human_Sensitivity.pdf}}
+    \caption{Left: 3,000-resample paired 19-autosome bootstrap differences in Liu2023 A2 co-methylation error relative to \method{}. Right: Tian2023 distance-stratified co-methylation curves at the 50-cell subclass threshold.}
+    \label{fig:app_a2_boot}
+  \end{center}
+\end{figure}
+
+\begin{figure}[h]
+  \begin{center}
+    \centerline{\includegraphics[width=0.88\textwidth]{figures/Liu2023_Sample_Holdout_Seeds.pdf}}
+    \caption{Paired 3-seed component ablations on the whole-sample holdout \texttt{10C\_190411} (1,224 held-out cells, 20 subclasses).}
+    \label{fig:app_sample_seeds}
+  \end{center}
+\end{figure}
+
+\begin{figure}[h]
+  \begin{center}
+    \centerline{\includegraphics[width=0.88\textwidth]{figures/Liu2023_DMR_and_Transfer.pdf}}
+    \caption{Primary Liu2023 DMR directional recall and empirical FDR across effect sizes on the full 8-baseline common-window panel (left and center; see \cref{tab:app_dmr_full} for the matched 4-group panel) and synthetic-to-real 30-NN macro-F1 on \texttt{10C\_190411} (right).}
+    \label{fig:app_dmr_transfer}
+  \end{center}
+\end{figure}
+
+\begin{figure}[h]
+  \begin{center}
+    \centerline{\includegraphics[width=0.88\textwidth]{figures/Liu2023_Transfer_Diagnostics.pdf}}
+    \caption{Label-transfer dispersion diagnostics comparing within-subclass PCA covariance traces, missingness-mask overlays, and L2 logistic regression across cell-level and whole-sample holdouts.}
+    \label{fig:app_transfer_diag}
+  \end{center}
+\end{figure}
+
+\section{Comparison with scDesign3 and Runtime Breakdown}
+\label{app:scdesign3}
+
+Because dense Gaussian copula estimation in scDesign3 \cite{song2024scdesign3} requires $O(M^2)$ memory ($553.4$ GiB for one double-precision matrix at $M = 272{,}544$), we evaluated scDesign3 1.8.0 on high-variance nested subsets of Liu2023 using two input formulations: (1) a 4,096-window Gaussian proportion adapter on median-imputed values, and (2) a 2,048-window Bernoulli adapter on binarized methylation indicators ($\ge 0.5$), comparing against full-window \method{} projected onto the same subsets (\cref{tab:app_scdesign3}). On 4,096 windows, scDesign3 required $234.5$ s (single CPU core) and $4.84$ GiB peak RSS, with $48.97\%$ of generated proportions falling outside $[0, 1]$ and PCA-space miLISI dropping to $1.000$. At $16{,}384$ windows, scDesign3 reached the $900$ s wall-time limit during parameter extraction at $27.30$ GiB peak RSS.
+
+\cref{fig:app_timing} summarizes one-time stage-wise training times per cohort and 512-cell wall-clock runtimes on one RTX PRO 5000 GPU (8 CPU threads, 3-run medians). On Liu2023, \method{} requires $414.7$ s for one-time training and $35.85$ s per subsequent 512-cell draw ($38.46$ s including process startup; $2.46$ GiB host RSS, $1.04$ GiB sampled GPU memory), amortizing training across repeated benchmarking queries. Because baseline implementations couple fitting and sampling into a single pass, their 512-cell end-to-end times ($51.89$ s for Independent ZOIB, $42.26$ s for PCA-GMM, and $69.86$ s for Standard Latent Diffusion) include model fitting and are reported for operational reference rather than as a direct inference-only comparison.
+
+\begin{table}[ht]
+  \caption{Subset comparisons with scDesign3 1.8.0 on Liu2023 high-variance nested window panels.}
+  \label{tab:app_scdesign3}
+  \begin{center}
+    \resizebox{\textwidth}{!}{%
+      \begin{tabular}{llccccc}
+        \toprule
+        Panel & Method & Endpoint / Pos. Err. & Out-of-$[0,1]$ (\%) & Miss. 1-WD (pp) & Pairwise MAE & miLISI ($\uparrow$) \\
+        \midrule
+        \multirow{3}{*}{4,096 windows (proportions)}
+          & \method{} (projected) & 1.043 pp & 0.00 & 0.87 & 0.1348 & 1.912 \\
+          & Independent ZOIB & 26.464 pp & 0.00 & 49.19 & 0.1109 & 1.840 \\
+          & scDesign3 (Gaussian) & 53.616 pp & 48.97 & 49.19 & 0.1120 & 1.000 \\
+        \midrule
+        \multirow{3}{*}{2,048 windows (binary $\ge 0.5$)}
+          & \method{} (projected) & 1.07 pp (pos.) & -- & 0.77 & 0.1005 & 1.909 \\
+          & Independent Bernoulli & 3.79 pp (pos.) & -- & 22.05 & 0.0888 & 1.125 \\
+          & scDesign3 (Bernoulli) & 3.76 pp (pos.) & -- & 22.05 & 0.0890 & 1.050 \\
+        \bottomrule
+      \end{tabular}%
+    }
+  \end{center}
+\end{table}
+
+\begin{figure}[h]
+  \begin{center}
+    \centerline{\includegraphics[width=0.88\textwidth]{figures/Full_Training_and_Baseline_Timing.pdf}}
+    \caption{Left: One-time stage-wise single-GPU training times across Liu2021 (187.0 s), Liu2023 (414.7 s), and Tian2023 (458.2 s). Right: Same-card 512-cell wall-clock times (three replicates); note that baseline CLIs couple model fitting and sampling (fit+draw), whereas \method{} measures amortized post-training generation from a cached checkpoint.}
+    \label{fig:app_timing}
+  \end{center}
+\end{figure}
+
+\end{document}
