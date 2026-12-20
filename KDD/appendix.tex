@@ -1,0 +1,174 @@
+
+\appendix
+\section{Reproduction details}\label{app:fit}
+\paragraph{Input provenance.}
+We use processed atlas subsets, rather than the entire published cohorts. The Liu2023 sources are GSE213221, GSE215213, GSE215342, GSE230224 and GSE230226. Liu2021 uses GSE130553, GSE131354 and GSE131360. Tian2023 uses GSE167119, GSE167577 and GSE167978. The coordinate grids are mm10 and hg38. The retained matrices record proportions. We do not identify why a particular measurement is missing or distinguish biological fixation from sampling at low coverage. We align window names exactly, without duplicating tail windows, and match generated counts per subclass.
+
+\begin{table}[!htbp]
+\caption{Training and held-out nuclei. The last columns count evaluated subclasses for marginal distributions and spatial profiles.}
+\centering\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Split & Train & Target & Marginal & Spatial\\\midrule
+Liu2023 &4,675&1,169&22&3\\
+Liu2021 &2,092&533&41&1\\
+Tian2023 &6,054&1,523&73&3\\
+10C &4,620&1,224&20&3\\
+12B &4,738&1,106&19&3\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Initializing the statistical table.}
+For the first and second interior moments of $Y$, write $S_{kcj}$ for the sum of the $k$th powers of measured interior values and $m_{cj}$ for their count. The pooled moment is $(\sum_c S_{kcj}+d_k)/(\sum_c m_{cj}+5)$ with $d_1=2.5$ and $d_2=1.5$. We add eight pooled pseudo-observations to each class and divide by $m_{cj}+8$. We clip the resulting mean $u$ to $[0.03,0.97]$ and floor the variance $v$ at 0.002. We clip $u(1-u)/v-1$ to $[0.35,70]$ before multiplying by $u$ and $1-u$ to obtain shapes, each floored at 0.08. The statistical decoder uses only that table, with the adjustment head set to zero.
+
+\paragraph{Neural fitting.}
+We use 12 epochs of AdamW, batches of 24 cells and 3,072 sampled columns per update. The learning rate is $9\times10^{-5}$ for the table and $4\times10^{-4}$ for the rest. The KL weight ramps to 0.012 over six epochs. We select the epoch on 2,560 fixed validation columns by the two normalized losses plus the final KL weight. During fitting we clip interior values to $[10^{-6},1-10^{-6}]$ for logarithms. Posterior means use the full input. Decoder queries during generation are blocked in groups of 2,048 windows.
+
+\paragraph{Factor optimization.}
+We clip probabilities to $[3\times10^{-7},1-3\times10^{-7}]$ before the inverse normal transform. After within-subclass centering we divide by a window RMS clipped to $[0.5,1]$. SVD uses eight extra directions and two power iterations. The initial loading equals the score matrix transposed times the leading left vectors divided by $\sqrt{N-1}$. After capping row norm at 0.8 we map each row $v$ to $v/\sqrt{1-\|v\|^2}$. We use 480 Adam steps at 0.0015, with 72 cells, 600 random pairs and 312 pairs per designated distance each step. The penalty is 0.08 times the sum of the two mean squared row displacements. We compute the bivariate CDF by 12-point Gauss--Legendre integration of the bivariate density over correlation from zero, starting at the product of marginal CDFs. We clip pair correlations to $[-0.97,0.97]$ in the likelihood. Tail probabilities have a numerical floor of $10^{-12}$.
+
+The original model selects amplitude using a training-only validation panel and nearest-neighbor mixing. Positive refined candidates are 0.75, 1.5, 2.5, 4, 6, 8 and 12. The criterion averages correlation error relative to a zero-correlation reference and $(2-\mathrm{miLISI})/0.4$. Our factorial and sensitivity runs fix 1.5 for all arms. Refinement optimizes at unit amplitude, so improvement in the training objective need not improve the scaled draw. The 42, 43 and 44 training runs share a split. The original 42 VAE and new runs also differ in execution hardware. Sampling uses a fixed seed and does not remove finite-generation noise.
+
+\section{Additional results}
+\begin{table*}[t]
+\caption{Whole-sample holdouts, with the units of Table~\ref{tab:main}. A source-matched training reference is unavailable for an unseen sample, so the spatial reference matches subclass sizes only.}\label{tab:hold}
+\centering
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrr@{}}
+\toprule\tabhead\midrule
+\rowsinput tables/holdout.tex 
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\paragraph{Spatial sampling.}
+We take up to three subclasses ranked by training size with at least 100 target cells in mice or 50 in humans. After reserving a real comparison group, we select autosomal windows with observed variation and at least 50\% coverage in the remainder. We sample up to 3,000 pairs per bin at 10, 20--50, 60--100, 110--500, 510--2,000 and 5,000--10,000 kb between starts. We exclude the validation pairs. Each usable pair requires at least 30 co-observations and finite correlations in all compared matrices, including real controls. Each bin requires 300 such pairs. On the primary split, a real training subset yields A2 of 0.00192 and independently shuffling the measured entries of each held-out column gives 0.00483. These are empirical references, without a theoretical noise-floor interpretation.
+
+\paragraph{Generation versus fitting.}
+With one archived Liu2023 fit and generation seeds 42, 43 and 44, measured-window marginal $W_1$ on each method's own support ranges from 0.04414 to 0.04433, and A2 from 0.00257 to 0.00316. Training-seed comparisons use a different common support (Table~\ref{tab:seeds}). A2 is particularly sensitive to the random draw. The small improvement from refinement over SVD should be interpreted in light of that variability.
+
+\begin{table*}[t]
+\caption{Individual fits behind Table~\ref{tab:factor}, in the same units. Statistical independence is repeated to show that only factor fitting changes with seed for the statistical decoder.}\label{tab:seeds}
+\centering
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrrr@{}}
+\toprule
+Decoder & Dependence & Seed & Marginal $W_1$ & Endpoint & Missing $W_1$ & A2 & Raw & miLISI & Cell $W_1$\\\midrule
+\rowsinput tables/individual.tex 
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\paragraph{Uncertainty in power estimates.}
+We resample the 40 repetition indices with replacement 2,000 times, separately by subclass and jointly across methods, sizes and effects. The conditional bootstrap standard deviations of mean absolute power error are 0.12--0.14 pp for the three neural fits, 0.14--0.16 for the statistical copula and 0.19 for ZOIB+M. They describe random allocations and spike locations in fixed matrices. They omit uncertainty from sampling a new cohort. Intervals for paired error differences use the 2.5th and 97.5th percentiles of the paired bootstrap differences. The separate fine-grid intervals use the mean plus or minus 1.96 standard errors of the paired differences after averaging subclasses within each repetition. For the fine-grid crossing, we instead resample 100 repetition indices jointly across methods and sizes, using the subclass-averaged power in each repetition. We repeat this 2,000 times and take percentile limits on the difference of interpolated crossings. These intervals require both crossings to be bracketed in every resample. One additional whole-sample subclass, L4/5 IT CTX Glut, is large enough in both external specimens. The design matches the available target size in each arm.
+
+\begin{table}[!htbp]
+\caption{Sample holdouts with the definitions of Table~\ref{tab:power}. Six crossings per split are estimable. No 0.3 SD curve crosses 80\%.}
+\centering\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Sample / method & MAE & FDR & Null & $n_{80}$ error\\\midrule
+\rowsinput tables/shift.tex 
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Clustering and label transfer.}
+An earlier Liu2023 run with the diffusion prior used 50 real-training principal components, weighted 30-neighbor Leiden clustering at resolution one (three repeats), and distance-weighted 30-neighbor annotation. Real and generated adjusted Rand indices were 0.514 and 0.564. Corresponding annotation macro-F1 scores were 0.723 and 0.742. Independent ZOIB yielded 0.790 and 0.912. High scores can reflect unusually compact generated subclasses. These archived measurements concern the earlier generator and are separate from the conditional Gaussian experiments.
+\begin{table*}[t]
+\centering
+\caption{Liu2023 cell holdout, original grid. Power and empirical FDR are percentages averaged across the two eligible subclasses and 40 repetitions, then across three fits for both copula models. Power is undefined under the global null. Rows use the same 4,000 regions per subclass.}\label{tab:grid}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rrrrrrrrrr@{}}
+\toprule
+&&\multicolumn{2}{c}{Real}&\multicolumn{2}{c}{ZOIB+M}&\multicolumn{2}{c}{Statistical copula}&\multicolumn{2}{c}{simDNAm}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+Effect (SD)&Cells/group &Power&FDR&Power&FDR&Power&FDR&Power&FDR\\\midrule
+\rowsinput tables/grid.tex
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\paragraph{Reading the two grids.}
+Table~\ref{tab:grid} uses 40 allocations and new spike locations at each repetition, with nested sizes and a common location set within each repetition. The fine grid uses a separate random stream and 100 draws at 0.6 SD. On 12B, real power at 80 cells is 76.3\% in the original experiment and 76.6\% in the follow-up. Pilot pools and permutations use the original allocations. A training pool is drawn independently of the target measurements. Each pilot draw samples distinct cells, but different draws can overlap. Errors for pilot pools are averaged after taking absolute differences. The masked baselines reuse individual masks and may repeat a training mask within a draw.
+
+\paragraph{Do the marginal distributions suffice?}
+We intervened directly in the held-out data. Within each subclass we independently permuted the observed cells of each window three times, verifying exact preservation of the mask and every measured marginal. This removes associations among windows and can also disturb relationships to other windows' masks. At 0.6 SD and 80 cells on the 40-repeat grid, the mean predicted power rises from 80.7\% to 84.7\% in the primary split. It rises from 77.1\% to 80.3\% on 10C and from 76.3\% to 80.0\% on 12B. Perfect empirical one-window distributions and authentic observation masks can therefore still yield an optimistic power estimate.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/intervention.pdf}
+\caption{Breaking within-region dependence at fixed observation patterns. Numbers give mean change in power at 0.6 SD and 80 cells per group relative to each original matrix. The first four rows use the primary split. Dots for fitted models there show three training seeds, each averaged over three permutations. Elsewhere dots show three permutations of one matrix.}\label{fig:intervention}
+\Description{Power increases more after permutation in real and residual-coupled cells than in independent neural draws. The model understates the change on 12B.}
+\end{figure}
+
+\paragraph{Can the generator reproduce the effect of breaking dependence?}
+A stricter intervention permutes each window only among cells with the same four observation bits in that region and the same subclass. It preserves every cell's local mask and every measured marginal conditional on that mask. For fixed regional membership, this changes how values occur together. We apply the identical procedure separately to each real and synthetic matrix, retaining the original perturbations and group assignments.
+
+On the primary split at 80 cells and 0.6 SD, the mean power increase is 2.71 pp in real cells, 0.06 with independent neural draws, 1.86 with a statistical copula and 1.69 with \simdna{} (Figure~\ref{fig:intervention}). Across all 15 positive effect and size combinations, the respective changes are 1.05, 0.12, 0.75 and 0.97 pp. For the 80-cell comparison the real and generated changes are 1.78 and 1.46 pp on 10C, but 1.71 and 0.33 pp on 12B. This last discrepancy shows why matching an average correlation score is insufficient. Permutation can break associations with cell state or source within mask strata and alter dependence across regions, affecting the multiple-testing threshold. It does not identify a regulatory interaction.
+
+On the primary split the paired difference in power MAE between the neural copula and independent neural generation at seed 42 is $-0.66$ pp. Its conditional 95\% bootstrap interval is $[-0.84,-0.18]$. Corresponding intervals versus SVD and the statistical copula include zero ($[-0.14,0.06]$ and $[-0.47,0.27]$). Against independent draws, the interval is $[-0.65,0.01]$ pp at seed 43 and $[-0.77,-0.41]$ pp at seed 44. All three point estimates favor coupling. Intervals versus SVD include zero at every seed. Those versus the statistical copula favor neural conditioning at seeds 43 and 44 but include zero at 42. These are conditional comparisons on one panel, without adjustment for multiple contrasts.
+
+\paragraph{Permutation specification.}
+Each region contributes one four-bit vector per cell. Within subclass and region, we sort cells into the 16 possible strata, then independently shuffle each of the four columns within stratum. A missing position therefore stays missing. The comparison preserves the exact distribution in each observed column within stratum. We use three independent shuffles, pairing the row permutations across the original and perturbed scoring experiments. The primary neural power changes at 80 cells and 0.6 SD are 2.22, 1.53 and 1.33 pp across training seeds 42, 43 and 44. The respective independent-decoder changes are 0.25, 0.33 and $-0.40$ pp. These are changes from each model's own unshuffled matrix. Comparing against the real perturbation is informative because a high initial power alone could reflect understated variation.
+
+\section{A coverage-aware comparison on genes}
+We found paired mCG counts in a separate processed Liu2021 file (\texttt{Liu2021\_batch.h5mu}). It contains 10,726 nuclei and 2,500 preselected genes. We inherited this selection and cannot establish that it was independent of the evaluation cells. The panel is a sensitivity check, not a new cohort. We reserve 20\% by coarse type and protocol (seed 2027), then 10\% of the remainder by coarse type for validation (seed 42). There are 7,721 fitting, 858 validation and 2,147 test cells across 11 coarse types. We match the test type counts. Zero depth denotes missingness (58.12\% of test entries).
+
+Within each type and gene let $p$ and $v$ denote the sample mean and variance of measured fractions, and $h$ the mean reciprocal positive depth. Under an independent Beta probability and random positive depth, the fraction variance is $p(1-p)[h+(1-h)\rho]$. We solve for $\rho$, clip it to $[0,0.9999]$ and use binomial sampling when dispersion is zero or unidentified. We replay an intact same-type training depth vector per cell, sampling with replacement. At positive dispersion, the Beta draw has mean $p$ and concentration $1/\rho-1$. We draw the methylated count at the sampled depth and export the fraction. This moment estimator differs from hierarchical scMET.
+
+We fit the neural decoder to fractions, using all genes for validation. We compare independent draws with rank-32 SVD coupling. Genes do not form consecutive genomic windows, so we omit distance-based refinement. The coverage baseline uses a single fixed draw. The common set of measured genes is recomputed for each neural fit, giving small variations in the baseline's marginal error.
+
+\begin{table}[!htbp]
+\caption{Gene panel. Means over three neural fits, with the units of Table~\ref{tab:main}. The two neural rows use the same latent draws and observation masks.}\label{tab:counts}
+\centering\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Model & Marginal & Endpoint & Missing & Cell\\\midrule
+\rowsinput tables/counts.tex
+\bottomrule
+\end{tabular*}
+\end{table}
+
+
+\section{Regional dependence experiment}\label{app:regions}
+\begin{table*}[!htbp]
+\caption{Real-cell responses $\Delta$ in pp. The first panel uses nested lengths at matched starts. Masked refers to additional 25\% thinning at 40 kb. Gap is the 40-kb upper minus lower training-score response. The second panel excludes the first panel's blocks and earlier power regions within each subclass and split.}\label{tab:regions}
+\centering\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrrr@{}}
+\toprule
+&&\multicolumn{5}{c}{First panel}&\multicolumn{3}{c}{Second panel}\\
+\cmidrule(lr){3-7}\cmidrule(lr){8-10}
+Split & Subclass & 20 kb & 40 kb & 80 kb & Masked & Gap & Low & High & Gap\\\midrule
+\rowsinput tables/regional.tex
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\paragraph{Separate design for mechanism testing.}
+The main 4,000-region experiment estimates power curves. For the matched intervention in Figure~\ref{fig:regional} we require at least 80 target cells per subclass and take 40 per group to include all three atlases. This gives 3, 1, 3, 5 and 4 eligible subclasses for Liu2023, Liu2021, Tian2023, 10C and 12B. We average subclasses equally. Each region requires observations in at least half its windows for a cell to contribute. We apply the training coverage, SD and boundary rules of Section~\ref{sec:power} at every length, taking the first 480 eligible blocks in a random ordering of nonoverlapping autosomal 80-kb blocks. Each length starts at the left edge. The smallest training candidate pool was 494 in Tian2023. Length changes the measured set, the training SD and the number of exchangeable cells. A comparison across lengths describes this protocol and cannot isolate physical distance alone.
+
+\paragraph{Stratification and the variance identity.}
+Within subclass we divide the 480 regions by the fraction of measured training entries, breaking ties by the random order. We rank $G$ within each half and pool corresponding thirds. Each group thus has 160 regions. All real and simulated matrices use the same training groups. The stratum index in Eq.~\eqref{eq:score} combines the supplied source label and the entire regional observation pattern. Within a stratum, a centered column at a given row has zero mean over permutations. Independent permutations across columns make the expected pair product zero. Summing the resulting squared regional deviations gives $k_s^{-2}\sum_j S_s(X_j)$. Between-stratum variation is unchanged. This is a finite-sample identity for the variance before the spike. It yields no exact power formula under nonlinear testing. Singleton strata cannot contribute to the intervention. On Tian2023, the share of eligible real cells in nonsingleton strata falls from 99\% at 20 kb to 59\% at 80 kb. The permutation also breaks dependence due to a common cell state. The score cannot identify molecular interactions.
+
+\paragraph{Paired assignments.}
+Every randomization reassigns groups, permutes intact vectors or individual columns within stratum and selects 24 spikes, 12 per direction. The intact vector uses the same permutation as the first measured column. Group allocations, positions and signs match across methods, lengths and masking arms. We retain the training SD at the given length when independently masking each measured entry with probability 0.25 before stratification. We apply the same bounded shift, two-sided Welch rule and BH correction over 480 tests. We also score a fixed two-sided cutoff of 0.001 without BH to check sensitivity to a changing rejection threshold. We record null rejection rates separately. The reduction in response after masking can reflect both fewer usable measurements and less opportunity for permutation.
+
+\begin{table*}[!htbp]
+\centering\small
+\caption{Dependence intervention at 40 kb. First gives the upper minus lower response on the first panel. Remaining columns use the second panel. Block and Ind. give power (\%) for intact and independent permutations. $\Delta$ is their difference (Ind. minus Block). Gap is the difference in $\Delta$ between training-score thirds, with a conditional 99\% interval. Fixed uses the same contrast at $p\leq0.001$. Last columns are empirical FDR (\%) for each arm. Differences use unrounded quantities.}\label{tab:regionmodels}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrlrrr@{}}
+\toprule
+Split & Generator & First & Block & Ind. & $\Delta$ & Gap & Interval & Fixed & FDR B & FDR I\\\midrule
+\rowsinput tables/regional_models.tex
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\paragraph{Second panel and uncertainty.}
+After seeing preliminary results with wide intervals, we fixed a follow-up on other genomic positions. From the 40-kb grid we excluded the full 80-kb blocks and all earlier 4,000-region test positions of the same subclass and split. We required eligibility only at 40 kb. We used new random streams and retained the original analyses. This panel reuses cells, so it probes generalization across locations within the available cohorts. Twenty allocations form a cycle in which each region receives a spike once. Paired contrasts are computed within each cycle, then averaged over subclasses. We report two-sided Student intervals over 20 independent cycles in the first panel and 80 in the second. The 99\% intervals allow for five real split comparisons at a nominal family level of 5\% by Bonferroni. Other comparisons are descriptive. All intervals condition on cells, fitted models and panels. They omit variation across new samples, regions and fits.
+
+Fits use paired random seeds for permutations and spikes. On Liu2023 the paired differences in gap between \simdna{} and independent neural draws are 2.37, 1.99 and 2.08 pp at seeds 42, 43 and 44 (conditional 99\% intervals 1.48--3.26, 1.05--2.93 and 1.17--3.00). Differences from statistical copulas are 0.59, 0.04 and 0.24 pp, with intervals $[-0.69,1.86]$, $[-1.49,1.56]$ and $[-1.37,1.84]$. These comparisons concern the magnitude of the response, not which model has the smallest prediction error.
+
+\paragraph{Sensitivity to training variance.}
+On the second panel, mean training SD is 0.135 in the upper third and 0.123 in the lower third on Liu2023. Training SD sets the absolute shift. As a post hoc check, we regress the difference in correctly directed detection indicators on upper and middle third indicators with an intercept, plus linear and squared terms for training SD, mean, observation rate, eligible fraction and fraction of eligible cells in nonsingleton strata. We fit separately within each subclass and cycle, then average upper-third coefficients equally over subclasses. Conditional 99\% intervals in pp are $[1.06,3.50]$ on Liu2023, $[0.86,2.39]$ on 10C, $[0.05,2.00]$ on 12B, $[-1.48,3.25]$ on Liu2021 and $[-0.49,1.76]$ on Tian2023. The 12B lower bound is close to zero. Residual confounding can remain.
+
+On the second panel, the real high-minus-low response ranges from 2.49 to 3.00 pp on Liu2023 when omitting one chromosome's contribution at a time with the original test thresholds. At a fixed cutoff it is 2.86 pp (Table~\ref{tab:regionmodels}). The contrast on Liu2021 is imprecise and the simulated estimate even changes sign. On 12B the simulator recovers a positive contrast despite overestimating intact power by 9.29 pp. Regional sensitivity and absolute calibration answer different questions.
+

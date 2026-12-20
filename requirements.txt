@@ -11,10 +11,6 @@ numba
 PyYAML
 threadpoolctl
 nbformat
-nbclient
 ipykernel
-pypdf
-networkx>=3.2
-igraph>=0.11.5
-psutil
 filelock
+pytest

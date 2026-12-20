@@ -1,0 +1,33 @@
+\begin{figure*}[t]
+\centering
+\definecolor{ink}{HTML}{1B3044}
+\definecolor{deep}{HTML}{2457A0}
+\definecolor{sea}{HTML}{006F68}
+\definecolor{rust}{HTML}{AD481F}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\footnotesize,text=ink,
+  box/.style={align=center,rounded corners=2pt,minimum height=1.12cm,inner sep=2pt},
+  pathline/.style={-latex,draw=ink!80,line width=.75pt}]
+\node[anchor=west,font=\sffamily\bfseries\small] at (0,3.25) {a \quad Cell conditioning};
+\node[anchor=west,font=\sffamily\bfseries\small] at (4.34,3.25) {b \quad Four-state decoding};
+\node[anchor=west,font=\sffamily\bfseries\small] at (9.05,3.25) {c \quad Joint sampling};
+\node[anchor=west,font=\sffamily\bfseries\small] at (13.34,3.25) {d \quad Regional test};
+\node[box,fill=ink!6,minimum width=3.78cm] (cell) at (1.95,2.28) {\textbf{Subclass $c$ and state $z$}\\Gaussian fit to training\\posterior moments};
+\node[box,fill=deep!8,minimum width=4.0cm] (dec) at (6.4,2.28) {\textbf{\color{deep}Table + cell adjustment}\\Missing \quad Exact 0 \quad Exact 1\\Interior Beta};
+\node[box,fill=deep!8,minimum width=3.72cm] (mask) at (10.98,2.28) {\textbf{\color{deep}Observation mask}\\Sample coverage indicators\\given $c$ and $z$};
+\node[box,fill=ink!6,minimum width=3.78cm] (fit) at (1.95,.67) {\textbf{Training profiles}\\Measured fractions and masks\\on the native window grid};
+\node[box,fill=sea!9,minimum width=4.0cm] (cop) at (6.4,.67) {\textbf{\color{sea}Residual factor fit}\\Observed scores, blocked SVD\\and optional pair refinement};
+\node[box,fill=sea!9,minimum width=3.72cm] (val) at (10.98,.67) {\textbf{\color{sea}Measured fractions}\\Correlated quantiles with\\fixed conditional marginals};
+\node[box,fill=rust!8,minimum width=3.66cm,minimum height=2.73cm] (out) at (15.25,1.475) {\textbf{\color{rust}Four 10-kb windows}\\[3pt]Average available values\\within each nucleus\\[5pt]$\downarrow$\\[4pt]Spike in known shifts\\Estimate power and FDR};
+\draw[pathline] (fit)--(cell);
+\draw[pathline] (cell)--(dec);
+\draw[pathline] (fit)--(cop);
+\draw[pathline] (dec)--(cop);
+\draw[pathline] (dec)--(mask);
+\draw[pathline] (cop)--(val);
+\draw[pathline] (8.16,1.72)--(8.16,1.47)--(9.55,1.47)--(9.55,1.23);
+\draw[pathline] (mask.east)--(out.west |- mask.east);
+\draw[pathline] (val.east)--(out.west |- val.east);
+\end{tikzpicture}
+\caption{From a training atlas to a regional detection experiment. The top path supplies cell-specific state probabilities. The lower path couples quantiles of measured values. Setting the factor amplitude to zero removes residual coupling without changing the sampled mask.}\label{fig:method}
+\Description{A subclass-conditioned latent state and empirical table supply four-state probabilities. Training residuals determine a copula for measured fractions. Masked outputs are aggregated in groups of four windows.}
+\end{figure*}

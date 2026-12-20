@@ -1,69 +1,26 @@
-# 本地数据与归档
+# 本地数据、模型及复算输出
 /data/raw/
 /trash/
-
-# 项目运行产物
 /outputs/*
-!/outputs/README.md
-!/outputs/datasets/
 !/outputs/reports/
 /outputs/reports/*
-/outputs/reports/*/*
-!/outputs/reports/Figure2_Liu2023_source.json
-!/outputs/reports/Figure4_Liu2023_图注.md
-!/outputs/reports/Figure4_Liu2023_SourceData/
-!/outputs/reports/Figure5_Liu2023_Downstream_Utility_SourceData.csv
-!/outputs/reports/Figure6_simDNAm/
-!/outputs/reports/Figure6_simDNAm/Figure6_图注.md
-!/outputs/reports/Figure6_simDNAm/Figure6_Liu2023_SourceData.zip
-!/outputs/reports/liu2023_downstream/
-!/outputs/reports/dmr_independent_validation/
-!/outputs/reports/liu2023_genomic_distance_validation/
-!/outputs/reports/liu2021_genomic_distance_validation/
-!/outputs/reports/tian2023_distance_sensitivity/
-!/outputs/reports/liu2023_simDNAm_ablation/
-!/outputs/reports/liu2023_sample_holdout/
-!/outputs/reports/liu2023_sample_holdout/README.md
-!/outputs/reports/cross_dataset_20261129/
-!/outputs/reports/cross_dataset_20261129/联合UMAP.pdf
-!/outputs/reports/*/*.csv
-!/outputs/reports/*/*.csv.gz
-!/outputs/reports/*/*.json
-!/outputs/reports/liu2023_downstream/figures/
-/outputs/reports/liu2023_downstream/figures/*
-!/outputs/reports/liu2023_downstream/figures/downstream_scores.pdf
-!/outputs/reports/liu2023_downstream/figures/downstream_scores.png
-!/outputs/reports/liu2023_downstream/figures/downstream_dmr_fdr.pdf
-!/outputs/figures/
-/outputs/figures/*
-!/outputs/figures/Figure2_Liu2023_Motivation.pdf
-!/outputs/figures/Figure2_Liu2023_Motivation.png
-!/outputs/figures/Figure4_Liu2023_Fidelity.pdf
-!/outputs/figures/Figure4_Liu2023_Fidelity.png
-!/outputs/figures/Figure4d_RareSubclass_AllMethods.png
-!/outputs/figures/Figure4d_RareSubclass_simDNAm.png
-!/outputs/figures/Figure5_Liu2023_Downstream_Utility.pdf
-!/outputs/figures/Figure6_Liu2023_Efficiency.pdf
-!/outputs/figures/Figure6_Liu2023_Efficiency.svg
-!/outputs/figures/Figure6_ThreeDatasets_Efficiency.pdf
-!/outputs/逐数据集表/
-/outputs/逐数据集表/*
-!/outputs/逐数据集表/*.csv
-!/outputs/tables/
-/outputs/tables/*
-!/outputs/tables/liu2023保真性评估.csv
-!/outputs/Subclass过滤汇总.json
+!/outputs/reports/liu2023_v1_latent_ablation/
+!/outputs/reports/simdnam_gaussian_benchmark/
+!/outputs/reports/缺失率量化/
+!/outputs/reports/真实短程共甲基化/
 *.h5ad
 *.pt
 *.pth
 *.npy
 *.npz
-!/outputs/reports/Figure4_Liu2023_SourceData/rare_subclass_umap_pca.npz
-/baseline/*/vendor/
-/baseline/*/.runtime/
 tmp/
 temp/
 *.pid
+
+# LaTeX 编译和重绘产物
+/docs/icml2027_submission/source/main.*
+!/docs/icml2027_submission/source/main.tex
+*.synctex.gz
 
 # Python 字节码与缓存
 __pycache__/
@@ -116,32 +73,6 @@ __pypackages__/
 .virtual_documents/
 .ipython/
 *.nbconvert.ipynb
-
-# R 与 RStudio
-.Rhistory
-.Rapp.history
-.RData
-.RDataTmp
-.Ruserdata
-.Rproj.user/
-*-Ex.R
-/*.Rcheck/
-/*.tar.gz
-renv/library/
-renv/staging/
-renv/python/
-renv/local/
-packrat/lib*/
-packrat/src/
-rsconnect/
-
-# R Markdown、knitr 与 pkgdown 生成物
-*_cache/
-cache/
-*.utf8.md
-*.knit.md
-vignettes/*.html
-vignettes/*.pdf
 
 # 日志、临时文件与编辑器备份
 *.log

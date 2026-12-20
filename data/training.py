@@ -12,6 +12,7 @@ import pandas as pd
 import scipy.sparse as sp
 import torch
 from torch.utils.data import Dataset
+from sklearn.decomposition import PCA
 
 from data.evaluation import dense_block, natural_region_count
 
@@ -377,3 +378,53 @@ def load_target_labels(path, feature_names, class_names):
         return labels
     finally:
         _close_backed(item)
+
+
+def fit_selection_reference(matrix, fit_rows, validation_rows, labels,
+                            natural_count, top_regions=50000, components=50):
+    """只在内部训练细胞的原始区域拟合参照；验证矩阵只做投影。"""
+    fit_rows, validation_rows = np.asarray(fit_rows), np.asarray(validation_rows)
+    if np.intersect1d(fit_rows, validation_rows).size:
+        raise ValueError("内部训练与验证细胞重叠")
+    fit_labels = np.asarray(labels)[fit_rows]
+    levels = np.unique(fit_labels)
+    if len(levels) < 2 or len(levels) >= len(fit_rows):
+        raise ValueError("内部训练的 ANOVA 需要至少两类且有重复细胞")
+    fill = np.full(natural_count, np.nan)
+    scores = np.full(natural_count, np.nan)
+    for start in range(0, natural_count, 512):
+        columns = np.arange(start, min(start + 512, natural_count))
+        values = np.array(matrix[np.ix_(fit_rows, columns)], dtype=np.float64)
+        available = np.isfinite(values).any(0)
+        medians = np.full(len(columns), np.nan)
+        medians[available] = np.nanmedian(values[:, available], axis=0)
+        fill[columns] = medians
+        values = values[:, available]
+        np.copyto(values, medians[available][None, :], where=~np.isfinite(values))
+        grand = values.mean(0)
+        between, within = np.zeros(values.shape[1]), np.zeros(values.shape[1])
+        for level in levels:
+            group = values[fit_labels == level]
+            mean = group.mean(0)
+            between += len(group) * (mean - grand) ** 2
+            within += ((group - mean) ** 2).sum(0)
+        numerator, denominator = between / (len(levels) - 1), within / (len(fit_rows) - len(levels))
+        local = np.divide(numerator, denominator, out=np.full(values.shape[1], np.nan), where=denominator > 0)
+        local[(denominator == 0) & (numerator > 0)] = np.inf
+        scores[columns[available]] = local
+    eligible = np.flatnonzero(np.isfinite(scores) | np.isposinf(scores))
+    if len(eligible) < 2:
+        raise ValueError("内部训练没有足够的可评分原始区域")
+    selected = np.sort(eligible[np.argsort(scores[eligible], kind="stable")[-min(top_regions, len(eligible)):]])
+    fill[~np.isfinite(fill)] = np.median(fill[np.isfinite(fill)])
+    def prepared(rows):
+        values = np.array(matrix[np.ix_(rows, selected)], dtype=np.float32)
+        np.copyto(values, fill[selected][None, :], where=~np.isfinite(values))
+        return values
+    pca = PCA(n_components=min(components, len(fit_rows)-1, len(selected)),
+              svd_solver="randomized", random_state=42)
+    pca.fit(prepared(fit_rows))
+    return {"selected": selected, "fill": fill, "pca": pca,
+            "validation_rep": pca.transform(prepared(validation_rows)),
+            "validation_labels": np.asarray(labels)[validation_rows],
+            "fit_cells": len(fit_rows), "validation_cells": len(validation_rows)}

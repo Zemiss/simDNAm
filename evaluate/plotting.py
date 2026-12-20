@@ -5,15 +5,12 @@ import matplotlib.pyplot as plt
 
 
 PLOT_COLORS = {"真实数据": "#A6A6A6", "Real": "#A6A6A6",
-    "simscDNAm": "#3B73B9", "simDNAm": "#8D3971",
-    "Independent_ZOIB": "#527B9D", "PCA_GMM": "#6959A6", "simATAC": "#A487C9",
-    "simCAS": "#D95F02", "Standard_VAE": "#598340", "Standard_Latent_Diffusion": "#C49A35"}
-
+    "simDNAm": "#8D3971", "DiT": "#3B73B9",
+    "Independent_ZOIB": "#527B9D", "PCA_GMM": "#6959A6"}
 
 
 def plot_name(name):
-    return {"真实数据": "Real", "Independent_ZOIB": "Independent ZOIB", "PCA_GMM": "PCA-GMM",
-            "Standard_VAE": "Standard VAE", "Standard_Latent_Diffusion": "Standard Latent Diffusion"}.get(name, name)
+    return {"真实数据": "Real", "Independent_ZOIB": "Independent ZOIB", "PCA_GMM": "PCA-GMM"}.get(name, name)
 
 
 def plot_color(name):

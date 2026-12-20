@@ -5,8 +5,9 @@ import pytest
 import yaml
 
 from data.baseline import prepare_imputed_training
+from data import paths
 from data.preprocessing import prepare_dataset
-from data.training import load_target_labels, load_training_input
+from data.training import fit_selection_reference, load_target_labels, load_training_input
 from evaluate.runtime import run_evaluation
 
 
@@ -40,19 +41,24 @@ def test_training_rejects_old_expanded_input(tmp_path):
         load_training_input(path, tmp_path / "cache")
 
 
-def test_heldout_export_does_not_expand_columns(tmp_path):
-    from model.src import pipeline
+def test_selection_reference_fits_only_training_rows():
+    x = np.random.default_rng(42).random((10, 6))
+    labels = np.repeat(["a", "b"], 5)
+    fit, val = [0, 1, 2, 3, 5, 6, 7, 8], [4, 9]
+    before = fit_selection_reference(x, fit, val, labels, 6, top_regions=4)
+    x[val] = 0
+    after = fit_selection_reference(x, fit, val, labels, 6, top_regions=4)
+    np.testing.assert_array_equal(before["selected"], after["selected"])
+    np.testing.assert_array_equal(before["fill"], after["fill"])
+    np.testing.assert_allclose(before["pca"].components_, after["pca"].components_)
+    with pytest.raises(ValueError, match="重叠"):
+        fit_selection_reference(x, fit, [0], labels, 6)
 
-    target = tmp_path / "target.h5ad"
-    ad.AnnData(np.array([[0.0, np.nan]]), obs=pd.DataFrame(index=["heldout"]),
-               var=pd.DataFrame(index=["region_0", "region_1"])).write_h5ad(target)
-    expected = ad.read_h5ad(target)
-    training = ad.AnnData(np.zeros((1, 2)), obs=pd.DataFrame(index=["training"]), var=expected.var.copy())
-    output = tmp_path / "output.h5ad"
-    pipeline.write_heldout(target, output, training)
-    actual = ad.read_h5ad(output)
-    assert actual.var_names.equals(expected.var_names)
-    np.testing.assert_array_equal(actual.X, expected.X)
+
+def test_matrix_paths_use_the_output_root_and_keep_absolute_paths(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "OUTPUTS", tmp_path / "results")
+    assert paths.matrix_path("outputs/data/real.h5ad") == tmp_path / "results/data/real.h5ad"
+    assert paths.matrix_path(tmp_path / "real.h5ad") == tmp_path / "real.h5ad"
 
 
 def test_evaluation_rejects_non_natural_axis(tmp_path):

@@ -1,0 +1,38 @@
+\section{Experiments}
+\subsection{Data and safeguards}
+We use preprocessed brain atlas fractions on aligned 10-kb windows. Liu2023 and Liu2021 use 272,544 mouse windows and Tian2023 uses 308,814 human windows. We keep exact zeros and ones, treat NaN as unmeasured and exclude unlabeled or wholly unobserved cells. We retain subclasses with at least ten training cells. The cell-split preprocessing groups nuclei by source and subclass. Two further Liu2023 splits exclude all cells of sample 10C\_190411 or 12B\_190314 before fitting. Training sets overlap across these splits. We refit within each atlas, so this evaluates reuse of the procedure across datasets, not transfer of weights across species.
+
+Training and target cell identifiers are disjoint. We check the region order and holdout groups and supply generators with the target subclass counts. The five partitions were inspected during earlier development. We treat them as retrospective tests, freeze the existing settings and do not select a rank or prior from the comparisons below. The primary Liu2023 split has 4,675 training and 1,169 held-out cells. A fixed internal split uses 4,206 for fitting and 469 for validation. The other split sizes and input accessions appear in Appendix~\ref{app:fit}.
+
+\paragraph{Comparators.}
+Independent ZOIB estimates per-subclass, per-window endpoint frequencies and Beta moments after training-median imputation. PCA-GMM fits a Gaussian mixture per subclass in a shared principal component space. We retain both complete outputs. For each synthetic cell, we also sample with replacement an entire observation mask from a real training cell of the same subclass. Both masked variants (+M) use the same sampled masks, independently of synthetic values. This supplies realistic joint missingness patterns without requiring a learned mask model. All methods use the same outer training pool and subclass information. The complete baselines use the full pool, whereas neural fitting reserves internal validation cells. The factorial comparison uses the same internal fitting rows throughout. The supplied H5AD files lack paired window-level methylated and total counts for a coverage-aware count fit.
+
+\paragraph{Metrics.}
+For each subclass and window we integrate the absolute difference of empirical CDFs over measured fractions. We average over windows measured at least once in every compared matrix, then weight subclasses by held-out proportions. Endpoint error sums absolute differences in pooled zero and one frequencies among measured entries. Missingness $W_1$ compares the distributions of per-cell missing fractions. Cell $W_1$ compares the distributions of per-cell mean measured methylation within subclass, weighted as above. These last three errors are in percentage points (pp).
+
+We compute mean within-subclass Pearson correlation $r_{cb}$ in each distance bin $b$ using pairwise complete windows. Raw error averages absolute differences between real and generated means over all six bins and eligible subclasses. A2 instead compares $r_{cb}-r_{c6}$ for the first five bins, using 5--10 Mb as the reference. Neither statistic measures edge recovery. For miLISI, inspired by the local inverse Simpson index \cite{harmony}, we fit imputation, ANOVA selection of 50,000 windows and 50-dimensional PCA on training cells. For each point in the combined real and generated set, $p$ is the real fraction among its 30 nearest Euclidean neighbors. We average subclass medians of $1/[p^2+(1-p)^2]$. Mixing near two can coexist with poor marginal fidelity.
+
+\begin{table*}[t]
+\caption{Cell holdouts on three atlases. Lower errors are better. Endpoint, Missing and Cell are in pp. A2 and Raw are multiplied by $10^3$. miLISI measures local mixing (1--2). +M replays a same-subclass training mask. Each row uses one generated matrix. DiT changes the prior of simDNAm.}\label{tab:main}
+\centering
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrr@{}}
+\toprule\tabhead\midrule
+\rowsinput tables/main.tex 
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\subsection{Main results across atlases}
+\textbf{Which errors can a training mask fix?}
+The empirical mask is a strong baseline (Table~\ref{tab:main}). On Liu2023 it lowers ZOIB's missingness error from 20.09 to 0.76 pp, below our 1.31 pp. It also reduces endpoint error from 6.42 to 2.44 pp because masking changes the weight given to each window. Yet it leaves a 1.31 pp error in the distribution of cell means within subclasses. The corresponding error for \simdna{} is 0.53 pp. This gap recurs on Liu2021 and Tian2023. Conversely, independent ZOIB achieves lower marginal $W_1$ on both of those atlases. A model of the joint record can improve cell-level variation without improving every univariate distance.
+
+\textbf{What does the spatial score conceal?}
+Figure~\ref{fig:spatial} displays raw correlations. Relative to ZOIB+M, \simdna{} reduces A2 and raw error in all three cell splits. The magnitude and direction of local effects matter. In Liu2023 the mean adjacent correlation is 0.0096 in real cells and 0.0102 in generated cells, yet the long-distance level rises from 0.0022 to 0.0061. In Tian2023, real adjacent correlation exceeds the distant reference by about 0.0040. The generated contrast is slightly negative. A small average error does not establish recovery of the human short-range effect. PCA-GMM illustrates a different mismatch. It mixes well on Liu2023 (1.859), despite a 52.63 pp endpoint error.
+
+\textbf{Changing the biological sample.}
+For 10C and 12B the model's endpoint errors rise to 3.18 and 1.49 pp. On 10C the masked statistical baseline reaches 1.52 pp. On 12B even complete ZOIB slightly improves on the model's A2 (0.00235 versus 0.00238). Table~\ref{tab:hold} reports every comparator. We return to the implications of this shift in Section~\ref{sec:power}.
+
+\textbf{When read counts are available.}
+On a separate 2,500-gene panel, a coverage-aware Beta-binomial yields smaller marginal and missingness errors than either neural variant. The four-state decoder reduces endpoint error from 1.29 to 0.30 pp (Table~\ref{tab:counts}). The panel tests the role of depth on a different feature axis and cannot rank methods for the 10-kb task.
+
+\input{mechanism}

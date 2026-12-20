@@ -1,0 +1,57 @@
+\section{Scientific Application: DMR Power Calibration}\label{sec:power}
+\subsection{A controlled regional experiment}
+Given training nuclei and a target subclass, how often would a test recover known regional shifts at $n$ cells per group? Repeating the experiment in held-out nuclei gives a reference conditional on these cell pools.
+
+We construct nonoverlapping autosomal 40-kb regions from four consecutive windows. A cell contributes its mean when at least two windows are observed. For each subclass we draw 24,000 candidate regions in a fixed random order, retain those measured in at least 80\% of training cells with positive training SD $\sigma_j$ and mean at least $1.5\sigma_j$ from either boundary, and take the first 4,000. This favors well-measured regions with room for a shift. No held-out or generated measurement enters panel selection. The two primary subclasses with at least 200 held-out nuclei are L2/3 IT CTX Glut (254) and L6 CT CTX Glut (216).
+
+\paragraph{Effect and detection rule.}
+We randomly partition cells within source strata, then take nested groups of $n\in\{20,40,60,80,100\}$ without replacement. Synthetic rows inherit source strata only as allocation slots. For each of 40 repetitions, we choose 200 regions at random and assign 100 to each direction. The panel, signs and row permutations are paired across generators. For effect $e\in\{0,0.3,0.6,1.0\}$, treatment observations $x$ move toward boundary $b\in\{0,1\}$ by
+\[
+ x'=(1-\lambda)x+\lambda b,\qquad
+ \lambda=e\sigma_j/|b-\bar x_{\rm trt}|.
+\]
+This imposes the same absolute shift across sources, preserves missingness and multiplies treatment variance by $(1-\lambda)^2$. The intervention is an artificial mean shift with variance contraction. It does not simulate how biology produces a DMR.
+
+We use two-sided Welch tests \cite{welch} and Benjamini--Hochberg adjustment \cite{bh} at 5\% across all 4,000 regions. An infeasible shift, fewer than ten observations per group or an undefined test receives $p=1$. At least 3,997 tests were evaluable in every run, including the controls. Power counts correctly directed discoveries divided by 200. Empirical FDR averages the fraction of discoveries in unperturbed regions, with zero for an empty list. At zero effect all regions are null, so we report the rate of any rejection and leave power undefined.
+
+\paragraph{Calibration estimands.}
+We average power over repetitions for each subclass, group size and effect. Power estimation error is the mean absolute difference from the corresponding real-cell power over subclasses, five sizes and three positive effects. We also report the first sampled size attaining 80\% and linearly interpolate between the two bracketing sizes ($n_{80}$). We never extrapolate a crossing. Repeated partitions quantify Monte Carlo variation conditional on the matrices. They do not replicate the training study.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/power.pdf}
+\caption{Regional power at 0.6 training SD. Left, the original five group sizes on Liu2023. The remaining panels use 100 new paired repetitions on a finer grid around the 80\% target. Lines average eligible subclasses. The neural and statistical copulas average three fits on the primary split. Whole-sample panels use one archived fit per prior.}\label{fig:power}
+\Description{Power rises with cell count. Empirical masks with independent values predict high power early. Both neural priors are optimistic in the two held-out samples.}
+\end{figure*}
+
+\subsection{When is a group of 80 cells sufficient?}
+On Liu2023, real power at 0.6 SD rises from 33\% at 40 cells to 62\% at 60 and 81\% at 80. The 80\% target is out of reach at 0.3 SD and first met at 40 cells for 1 SD. Real cells, masked ZOIB and both copulas agree on the two attainable grid thresholds. Interpolation reveals differences (Table~\ref{tab:power}). ZOIB+M predicts about 69 cells at the moderate effect, versus 79.0 and 79.5 in real cells. Across the four estimable subclass--effect pairs, its mean absolute error is 7.03 cells. The three fits of \simdna{} give 1.01--1.33 cells. Interpolation on a 20-cell grid cannot establish single-cell precision.
+
+\begin{table}[t]
+\caption{Regional power calibration. MAE and FDR are in pp, $n_{80}$ error in cells per group. FDR averages positive effects. Null is the percentage of all-null runs with a discovery. Parentheses identify training seeds. Pilot pools average five draws.}\label{tab:power}
+\centering\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Liu2023 & MAE & FDR & Null & $n_{80}$ error\\\midrule
+\rowsinput tables/power.tex 
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{A link to regional variation.}
+The median ratio of generated to real regional SD is 0.933 for ZOIB+M, 0.973 for independent neural draws and 0.993 for neural copula draws at seed 42. Power MAE falls from 3.67 to 1.53 to 0.87 pp. The two neural arms share masks. Equation~\eqref{eq:why} suggests a mechanism, although eligibility and multiplicity also affect power. The statistical copula is competitive at 1.05--1.15 pp.
+
+\paragraph{A first intervention.}
+At 80 cells and 0.6 SD, independently permuting the measured values of each window within subclass and four-bit observation pattern increases real power by 2.71 pp on Liu2023. The increase is 1.69 with \simdna{}, 0.06 without coupling and 1.86 with the statistical copula (Figure~\ref{fig:intervention}). The procedure also disrupts associations across regions, which can affect the multiple-testing threshold. We next isolate the contribution of dependence within a region.
+
+\input{regional}
+
+We return to the 4,000-region power curves. Each held-out sample contributes three subclasses. Power MAE is 3.19 pp on 10C and 3.99 on 12B, versus 4.91 and 5.13 for ZOIB+M. DiT lowers MAE to 2.74 and 3.12 pp. Both neural priors predict 80 cells per group at 0.6 SD for all six subclass--sample combinations. The real curves first cross 80\% at 100 cells on this grid.
+
+We ran 100 new randomizations at 70, 75, 80, 85 and 90 cells (Figure~\ref{fig:power}). At 80, mean real power reaches 81.5\% under cell holdout, 77.1\% on 10C and 76.6\% on 12B. On the latter two, median simulated-to-real regional SD ratios fall to 0.943 and 0.930. \simdna{} predicts 84.3\% and 84.9\% power, overestimating by 7.22 and 8.33 pp (conditional 95\% intervals $[6.70,7.73]$ and $[7.82,8.83]$). Restricting the original grid to the two shared subclasses gives seed-42 errors of 0.87, 2.47 and 3.25 pp. Region selection and SDs vary across training sets, so the gap cannot be attributed to specimen identity alone.
+
+\paragraph{Consequences for cell counts.}
+Here we interpolate the subclass-averaged curve on the finer grid. Table~\ref{tab:power} averages subclass-specific errors. Under cell holdout, real power crosses at 77.8 cells per group and the three fits at 76.1--77.5. For 10C and 12B, the real crossings are 84.1 and 84.9 versus 73.8 and 73.0 predicted. The shortfalls are 10.4 and 11.9 cells (conditional 95\% paired bootstrap intervals $[9.6,11.1]$ and $[11.2,12.6]$). At 85 cells, three of six subclass estimates fall below target, one at 79.9\%. All exceed it at 90. ZOIB+M exceeds target at 70 in all three averaged curves, precluding interpolation.
+
+\paragraph{When should one reuse pilot cells?}
+Five pools of intact training cells sampled without replacement within subclass give mean errors of 0.61, 2.09 and 2.27 pp on the original grid. Direct reuse is competitive when representative pilot data suffice. Even this control predicts 82.4\% and 81.8\% power at 80 cells on 10C and 12B. Neither procedure anticipates the specimen shift. The simulator allows a separate experiment that resampling intact cells alone cannot perform, varying residual dependence at fixed conditional marginals.

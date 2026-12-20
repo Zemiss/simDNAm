@@ -1,0 +1,26 @@
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/regional.pdf}
+\caption{Where does losing dependence affect directional power? (a) Independent window permutation minus whole-region permutation, using real cells at matched starts. (b) The 40-kb comparison with and without masking 25\% of measured entries. (c) Difference in this response between high and low training scores on a second panel. Blue diamonds show individual fits. Bars show conditional Monte Carlo intervals for real data, 95\% in (a,b) and 99\% in (c). All panels use 40 cells per group and 0.6 training SD.}\label{fig:regional}
+\Description{In each split, the estimated power change increases with region length and shrinks after masking. The high versus low contrast is clearest in the three Liu2023 splits.}
+\end{figure*}
+
+\subsection{Which regions are sensitive to lost dependence?}
+For each region and subclass we stratify cells by source and local mask. Within each stratum we either permute intact regional vectors across cells or permute each column independently. Both operations randomize cross-region pairing. Only the second destroys within-region pairing. Let $\Delta$ denote directional power under the second operation minus the first.
+
+\paragraph{A prediction from training cells.}
+Write $S(y)$ for the total sum of squared deviations of eligible cell means $y_i$ from their regional mean. In stratum $s$ with $k_s$ measured windows $J_s$, let $S_s$ use within-stratum centering. Define
+\begin{equation}\label{eq:score}
+ G=\frac{\sum_s [S_s(y)-k_s^{-2}\sum_{j\in J_s} S_s(X_j)]}{S(y)}.
+\end{equation}
+Independent permutations leave stratum means unchanged and make every centered cross-product zero in expectation. Thus $G$ is the expected fraction of sample variance removed. It can be negative. We predict larger $\Delta$ at high training $G$, since the same mean shift then faces less variation. We compare upper and lower thirds of $G$ within each half of the training observation-rate distribution.
+
+\paragraph{Length and missingness.}
+We pair 20-, 40- and 80-kb regions at 480 starts per eligible subclass and run 400 randomizations at 40 cells per group and 0.6 training SD (Appendix~\ref{app:regions}). On Liu2023, $\Delta$ increases from 1.05 to 2.40 to 4.74 pp. Point estimates follow this ordering in all splits, although adjacent lengths are often indistinguishable (Figure~\ref{fig:regional}). Randomly masking 25\% of measured entries reduces the 40-kb response to 0.32 pp on Liu2023. Intact-vector power also falls from 32.65\% to 12.69\%. Masking changes both information and exchangeability. Natural observation rates alone do not consistently order the responses.
+
+\paragraph{A second panel.}
+After inspecting the first results, we reused the cells with 480 nonoverlapping new 40-kb regions per subclass and ran 1,600 fresh randomizations. On Liu2023, the upper and lower thirds give $\Delta=3.352$ and $0.565$ pp, a 2.79 pp gap (conditional 99\% interval 1.67--3.91). Three fits of \simdna{} recover 2.31--2.73, independent neural draws 0.32--0.40 and statistical copulas 2.14--2.27 pp. Coupling raises the gap by 1.99--2.37 pp over independent neural draws. All paired 99\% intervals exclude zero. All three comparisons with statistical copulas include zero, leaving the extra benefit of neural conditioning uncertain.
+
+Real gaps are 2.23 pp on 10C and 1.45 on 12B. Intervals include zero on Liu2021 and Tian2023. Adjusting for training SD and other regional properties reduces the three Liu2023 contrasts to 2.28, 1.63 and 1.02 pp (Appendix~\ref{app:regions}). This is a group-level prediction.
+
+\subsection{Does the power decision survive a change of sample?}

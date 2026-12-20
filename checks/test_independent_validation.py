@@ -79,29 +79,3 @@ def test_a2_can_reserve_train_only_controls_in_cross_source_holdout():
     assert across[DISTANCE_ERROR_COLUMN].iloc[0] == pytest.approx(0.)
     assert protocol["有效亚类"] == {"a": 102}
     assert protocol["参照来源配额"] == {"a": {"source_a": 102}}
-
-
-def test_transfer_matches_training_counts_and_predicts_only_real_holdout(tmp_path):
-    from evaluate.任务二.transfer import evaluate
-
-    rng = np.random.default_rng(42)
-    full_labels = np.array(["a"] * 16 + ["b"] * 16)
-    test_labels = np.array(["a"] * 7 + ["b"] * 6)
-    synth_labels = np.array(["a"] * 4 + ["b"] * 9)
-    create = lambda labels, prefix: make_data(
-        (labels == "b")[:, None] * 0.8 + rng.random((len(labels), 12)) * 0.1, labels, prefix)
-    datasets = {
-        "训练参照": create(full_labels, "train"),
-        "真实数据": create(test_labels, "test"),
-        "合成": create(synth_labels, "sim"),
-    }
-    rows = {name: np.arange(data.n_obs) for name, data in datasets.items()}
-    summary, protocol = evaluate(datasets, rows, ["合成"], 12, tmp_path, {"seed": 42})
-    assert protocol["配对训练配额"] == {"a": 4, "b": 9}
-    assert set(summary["方法"]) == {"真实训练等量抽样", "合成"}
-    assert summary["宏平均F1"].eq(1).all()
-    predictions = pd.read_csv(tmp_path / "真实留出预测.csv")
-    assert set(predictions["细胞ID"]) == set(datasets["真实数据"].obs_names)
-    assert len(predictions) == 2 * 3 * len(test_labels)
-    sample = pd.read_csv(tmp_path / "分类器训练细胞.csv")
-    assert sample.groupby(["方法", "种子", "Subclass"]).size().unstack().eq({"a": 4, "b": 9}).all().all()

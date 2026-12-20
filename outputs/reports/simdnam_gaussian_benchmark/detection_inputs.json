@@ -1,0 +1,37 @@
+{
+  "Liu2023-cell": {
+    "真实留出": "outputs/min10-natural/preprocessing/liu2023/full/HeldoutReal.h5ad",
+    "条件Gaussian": "outputs/simDNAm/ablation/liu2023/natural/v1-diagnostic-20261215/生成矩阵/42_D.h5ad",
+    "DiT": "outputs/simDNAm/ablation/liu2023/natural/v1-diagnostic-20261215/生成矩阵/42_C.h5ad",
+    "Independent ZOIB": "outputs/liu2023-natural-release/baselines/Independent_ZOIB/data.h5ad",
+    "PCA-GMM": "outputs/liu2023-natural-release/baselines/PCA_GMM/data.h5ad"
+  },
+  "Liu2023-10C_190411": {
+    "真实留出": "outputs/liu2023-sample-holdout-j6ylqlr0/prepared/HeldoutReal.h5ad",
+    "条件Gaussian": "outputs/simDNAm/paper-gaussian-20261215/Liu2023-10C_190411/42_Gaussian.h5ad",
+    "DiT": "outputs/liu2023-sample-holdout-j6ylqlr0/ablation/42_完整模型.h5ad",
+    "Independent ZOIB": "outputs/liu2023-sample-holdout-j6ylqlr0/Independent_ZOIB/data.h5ad",
+    "PCA-GMM": "outputs/liu2023-sample-holdout-j6ylqlr0/PCA_GMM/data.h5ad"
+  },
+  "Liu2023-12B_190314": {
+    "真实留出": "outputs/paper-revision-20261206/second_holdout/prepared/HeldoutReal.h5ad",
+    "条件Gaussian": "outputs/simDNAm/paper-gaussian-20261215/Liu2023-12B_190314/42_Gaussian.h5ad",
+    "DiT": "outputs/paper-revision-20261206/second_holdout/ablation/42_完整模型.h5ad",
+    "Independent ZOIB": "outputs/paper-revision-20261206/second_holdout/Independent_ZOIB/data.h5ad",
+    "PCA-GMM": "outputs/paper-revision-20261206/second_holdout/PCA_GMM/data.h5ad"
+  },
+  "Liu2021": {
+    "真实留出": "outputs/cross-dataset-20261129-n9-v1/liu2021/full/data/HeldoutReal.h5ad",
+    "条件Gaussian": "outputs/simDNAm/paper-gaussian-20261215/Liu2021/42_Gaussian.h5ad",
+    "DiT": "outputs/cross-dataset-20261129-n9-v1/liu2021/full/simDNAm/simDNAm.h5ad",
+    "Independent ZOIB": "outputs/cross-dataset-20261129-n9-v1/liu2021/full/Independent_ZOIB/data.h5ad",
+    "PCA-GMM": "outputs/cross-dataset-20261129-n9-v1/liu2021/full/PCA_GMM/data.h5ad"
+  },
+  "Tian2023": {
+    "真实留出": "outputs/cross-dataset-20261129-n9-v1/tian2023/full/data/HeldoutReal.h5ad",
+    "条件Gaussian": "outputs/simDNAm/paper-gaussian-20261215/Tian2023/42_Gaussian.h5ad",
+    "DiT": "outputs/cross-dataset-20261129-n9-v1/tian2023/full/simDNAm/simDNAm.h5ad",
+    "Independent ZOIB": "outputs/cross-dataset-20261129-n9-v1/tian2023/full/Independent_ZOIB/data.h5ad",
+    "PCA-GMM": "outputs/cross-dataset-20261129-n9-v1/tian2023/full/PCA_GMM/data.h5ad"
+  }
+}

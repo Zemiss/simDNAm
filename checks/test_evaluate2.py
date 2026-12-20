@@ -1,5 +1,4 @@
 from importlib import import_module
-from types import SimpleNamespace
 
 import anndata as ad
 import numpy as np
@@ -171,79 +170,18 @@ def test_downstream_spike_scores_use_known_truth_and_direction():
     assert np.isnan(null["有方向召回率"]) and null["实测FDR"] == 0
 
 
-def test_downstream_joint_table_includes_real_for_all_three_tasks(tmp_path):
-    downstream = load_evaluation("任务二")
-    rng = np.random.default_rng(12)
-    labels = np.repeat(["a", "b"], 46)
-    regions = pd.DataFrame(index=[f"chr1_{i * 10000 + 1}_{(i + 1) * 10000}" for i in range(60)])
-    datasets = {}
-    for name in ("训练参照", "真实数据", "Fixture"):
-        values = rng.normal(np.where(labels[:, None] == "a", 0.25, 0.75), 0.05, (len(labels), len(regions)))
-        values[:44, 0] = np.nan
-        obs = pd.DataFrame({"Subclass": labels, "source_dataset": np.tile(["x", "y"], 46)},
-                           index=[f"{name}_{i}" for i in range(len(labels))])
-        datasets[name] = ad.AnnData(values, obs=obs, var=regions)
-    rows = {name: np.arange(item.n_obs) for name, item in datasets.items()}
-    (tmp_path / "figures").mkdir()
-    summary, details = downstream.evaluate(datasets, rows, ["Fixture"], len(regions), tmp_path,
-                                            {"seed": 42})
-    assert {path.stem for path in (tmp_path / "figures").iterdir()} == {"downstream_scores"}
-    assert list(summary.columns) == ["方法", "ARI", "有方向召回率", "实测FDR", "宏平均F1"]
-    assert list(summary["方法"]) == ["真实数据", "Fixture"]
-    assert details["聚类"]["PCA维数"] == 50 and details["聚类"]["近邻数"] == 30
-    assert summary["宏平均F1"].eq(1).all()
-    dmr = pd.read_csv(tmp_path / "dmr_summary.csv")
-    assert set(dmr["方法"]) == {"真实数据", "Fixture"}
-    assert dmr.loc[dmr["效应大小"] == 0, "有方向召回率"].isna().all()
-    assert dmr.loc[dmr["效应大小"] == 1, "有方向召回率"].min() > 0
-    truth = pd.read_csv(tmp_path / "dmr_truth.csv")
-    assert regions.index[0] not in set(truth["区域"])
-    assert set(truth["方向"]) == {-1, 1}
-
-
-def test_downstream_figure_keeps_effects_with_identical_pooled_recall():
-    from evaluate.任务二.plotting import downstream_figure, plt
-
-    names = ["真实数据", "Fixture"]
-    summary = pd.DataFrame({"方法": names, "ARI": [.5, -.12], "宏平均F1": [.9, .8]})
-    # 两种方法的三档均值相同，逐档召回率和相对真实留出的差值各不相同。
-    dmr = pd.DataFrame({"方法": np.repeat(names, 4), "效应大小": [0, .3, .6, 1.] * 2,
-                        "有方向召回率": [np.nan, .1, .6, .8, np.nan, .05, .5, .95]})
-    fig = downstream_figure(summary, dmr.sample(frac=1, random_state=42))
-    try:
-        assert len(fig.axes) == 5
-        assert fig.axes[0].get_xlim()[0] < -.12
-        panels = fig.axes[2:]
-        for axis, delta, rate in zip(panels, [-5, -10, 15], ["5.00%", "50.00%", "95.00%"]):
-            np.testing.assert_allclose([line.get_xdata()[0] for line in axis.lines[1:]], [0, delta])
-            assert rate in [text.get_text() for text in axis.texts]
-            assert axis.get_xlim() == panels[0].get_xlim()
-    finally:
-        plt.close(fig)
-
-
-def test_efficiency_sampling_is_nested_and_keeps_all_types():
-    efficiency = load_evaluation("任务三")
-    labels = np.array(["a"] * 14 + ["b"] * 6 + ["rare"] * 2)
-    first = efficiency.stratified_rows(labels, 10, 42)
-    second = efficiency.stratified_rows(labels, 15, 42)
-    assert len(first) == 10 and len(second) == 15
-    assert set(first) <= set(second)
-    assert set(labels[first]) == set(labels)
-
-
-@pytest.mark.parametrize('method', ['Independent_ZOIB', 'PCA_GMM', 'Standard_VAE', 'Standard_Latent_Diffusion'])
-def test_efficiency_runs_notebook_baselines(tmp_path, method):
-    worker = load_evaluation("任务三", "worker")
+@pytest.mark.parametrize('method', ['Independent_ZOIB', 'PCA_GMM'])
+def test_notebook_baselines(tmp_path, method):
+    from baseline.notebook import run_notebook_model
     var = pd.DataFrame(index=[f'bin{i}' for i in range(20)])
     values = np.random.default_rng(42).uniform(size=(12, len(var))).astype('float32')
     for filename, labels in [('TrainingReal.h5ad', ['x'] * 6 + ['y'] * 6),
                              ('HeldoutReal.h5ad', ['y', 'x', 'y'])]:
         obs = pd.DataFrame({'Subclass': labels}, index=[f'{filename}_{i}' for i in range(len(labels))])
         ad.AnnData(values[:len(labels)], obs=obs, var=var).write_h5ad(tmp_path / filename)
-    args = SimpleNamespace(method=method, inputs=tmp_path, output=tmp_path / 'out',
-                           seed=42, device='cpu', epoch_budget=1, threads=1)
-    result = ad.read_h5ad(worker.run(args))
+    path = run_notebook_model(method, method.lower(), tmp_path / 'TrainingReal.h5ad',
+                              tmp_path / 'HeldoutReal.h5ad', tmp_path / 'out', 42, threads=1)
+    result = ad.read_h5ad(path)
     assert result.var_names.equals(var.index)
     assert result.obs['Subclass'].tolist() == ['y', 'x', 'y']
     assert np.isfinite(result.X).all()

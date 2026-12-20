@@ -3,9 +3,17 @@ from pathlib import Path
 import sys
 
 PROJECT = Path(__file__).resolve().parents[1]
-SERVER = sys.platform != 'win32'
-DATA_ROOT = Path('/home/sccasimp/data/xb/simscDNAm') if SERVER else PROJECT / 'data/raw'
-OUTPUTS = Path('/home/sccasimp/data/xb/outputs/simscDNAm') if SERVER else PROJECT / 'outputs'
+SERVER = PROJECT == (Path.home() / 'program/xb/simscDNAm').resolve()
+DATA_ROOT = Path.home() / 'data/xb/simscDNAm' if SERVER else PROJECT / 'data/raw'
+OUTPUTS = Path.home() / 'data/xb/outputs/simscDNAm' if SERVER else PROJECT / 'outputs'
+
+
+def matrix_path(value):
+    """解析论文输入清单中的矩阵路径，服务器使用独立的输出根目录。"""
+    path = Path(value).expanduser()
+    if path.is_relative_to('outputs'):
+        return OUTPUTS / path.relative_to('outputs')
+    return PROJECT / path
 
 
 def check_output(path):

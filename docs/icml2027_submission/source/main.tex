@@ -1,0 +1,667 @@
+% Anonymous submission draft. Compile twice with pdflatex; bibliography inline.
+\documentclass{article}
+\usepackage{microtype,graphicx,booktabs}
+\usepackage{hyperref}
+\usepackage{icml2027}
+\usepackage{amsmath,amssymb,amsthm}
+\newtheorem{proposition}{Proposition}
+\newcommand{\Dcell}{D_{\mathrm{cell}}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\model}{simDNAm}
+\icmltitlerunning{Generating Single-Cell DNA Methylomes with Incomplete Coverage}
+\begin{document}
+\twocolumn[
+\icmltitle{Generating Single-Cell DNA Methylomes with Incomplete Coverage}
+\begin{icmlauthorlist}
+\icmlauthor{Anonymous Authors}{anon}
+\end{icmlauthorlist}
+\icmlaffiliation{anon}{Anonymous Institution}
+\icmlcorrespondingauthor{Anonymous Author}{anon.email@domain.com}
+\icmlkeywords{single-cell DNA methylation, generative models, missing data, simulation, statistical benchmarking}
+\vskip 0.3in
+]
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+
+A simulator can match the distribution of observation masks and the measured values at each genomic window yet misrepresent how coverage and methylation vary together across cells. We introduce simDNAm, a subclass-conditional generator of single-cell DNA methylomes. A shared cell state controls missingness, exact zeros and ones, and continuous fractions, while a low-rank copula couples residual value draws. We measure coverage and methylation on disjoint genomic blocks to assess their association within cell subclasses. On a mouse brain holdout, mean absolute error in Spearman correlations is 0.209 for simDNAm and 0.740 for a grouped-mask copula baseline. Under identical synthetic masks, simDNAm reduces window-wise endpoint error relative to an independent mixture model on five splits of three brain atlases. Even so, it underestimates adjacent-window dependence on every split. For comparing average recall in single-window tests, a simpler masked simulator can suffice.
+\end{abstract}
+
+\section{Introduction}
+A single-cell DNA methylome records both where sequencing yielded a measurement and how much methylation it revealed. In a mouse brain holdout \citep{liu23}, 20.09\% of the 319 million cell--window entries are missing and 2.21\% are measured zeros. The distinction matters: a measured zero contributes an observation to a test, whereas a missing entry reduces the sample size. Another 43.11\% of entries are exactly one. A continuous model can put values close to one without ever generating that common outcome.
+
+What if a simulator reproduced all these frequencies? Consider cells of a single subclass and two disjoint groups of windows. Keep every observation mask fixed. Within each window of the second group, permute the measured values among observed cells. Every window retains its value distribution and every cell its coverage. Yet cells with low coverage in the first group may no longer have high methylation in the second. This distinction between plausible columns and plausible cells motivates our study.
+
+\paragraph{Related work.}
+Count-based models such as scMET and MethylVI use information that is unavailable when only fractions are retained \citep{scmet,methylvi}. Models for incomplete records learn an observation process or preserve missingness in synthetic data \citep{misgan,wang}. In single-cell simulation, scDesign3 uses a copula to couple fitted marginals \citep{scdesign}. Our target is the joint record of observation indicators and measured fractions on hundreds of thousands of native genomic windows. It requires neither a complete training matrix nor an estimate of the unobserved methylation values.
+
+\paragraph{Contributions.}
+We introduce \textbf{simDNAm}, a generator in which the same cell state controls the probability of observing each window and the distribution of its measured value. A four-state decoder distinguishes missingness from both endpoints and the continuous interior. A separate low-rank copula changes dependence between values without changing the mask.
+
+We test three properties that can disagree: whether the generator reproduces window distributions under matched masks, whether it generates cells with realistic coverage variation, and whether methylation varies with coverage as it does in real cells. A bound on coverage variation explains why independent mask draws can fail at genome scale. Finally, a controlled differential methylation benchmark shows when that failure matters less for a particular use of the simulator.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_model_refined.pdf}
+\caption{\textbf{Training and sampling in simDNAm.} The dashed arrow marks prior fitting. Solid arrows show encoding and sampling. A shared cell state controls both branches. The rank-32 copula couples only the value draws.}
+\label{fig:model}
+\end{figure*}
+
+\section{Generating Single-Cell Methylomes}
+For a cell of subclass $s$ and window $j\in\{1,\ldots,d\}$, let $M_j$ indicate observation and $B_j=1-M_j$ indicate missingness. We observe $X_j\in[0,1]$ only if $M_j=1$. Given subclass counts, we generate new records $(M,X_{\rm obs})$ on the training windows (Figure~\ref{fig:model}). Coverage means the fraction of windows observed, not sequencing depth.
+
+\subsection{A shared state for coverage and methylation}
+Conditional on a cell state $z$ and subclass $s$, the mask and the noise used to sample measured values are independent. The cell state can nevertheless link low coverage to high measured methylation by changing both which windows are observed and what their measured values tend to be.
+
+We train a Perceiver-style variational autoencoder \citep{perceiver,vae}. The encoder receives $Y=1-X$, with missing positions filled by zero, together with $M$. Separate linear projections of 256-window blocks of these inputs are added to a positional embedding. Eight subclass-informed queries attend to the block sequence, then to one another. The encoder outputs a diagonal Gaussian posterior with eight 64-dimensional latent vectors. In flattened notation we write its mean and variance as $\mu_i$ and $\sigma_i^2$ for cell $i$.
+
+Instead of generating from a single isotropic prior, we match both moments of the aggregate posterior in each subclass. For internal fitting cells $I_s$, let $\E_s$ denote their empirical average. We draw $z\sim\mathcal N(m_s,\Sigma_s)$ with
+\begin{align}
+m_s&=\E_s\mu_i,\nonumber\\
+\Sigma_s&=\E_s\left[(\mu_i-m_s)(\mu_i-m_s)^\top
++\operatorname{diag}(\sigma_i^2)\right].
+\label{eq:prior}
+\end{align}
+The second term retains posterior uncertainty. We compare this sampler with a conditional diffusion transformer (DiT) using 50 DDIM steps \citep{dit,ddim}, keeping the decoder and fitted copula fixed.
+
+\subsection{A four-state decoder for bounded measurements}
+A beta distribution stays within $[0,1]$ but cannot assign positive probability to either endpoint. We give missing observations and both endpoints their own probability masses.
+
+A query for window $j$ and subclass $s$ attends to the cell's latent vectors. The decoder adds its outputs to subclass- and window-specific baseline parameters. Four logits give probabilities for missing, $X_j=1$, $X_j=0$ and $0<X_j<1$. Two more parameters control the beta density of $Y_j$ in the interior. Write $p_j$ for the missing probability. Renormalizing the remaining three probabilities gives weights $q_{j0},q_{j1},q_{jc}$ for $Y_j$ given observation:
+\begin{equation}
+F_j=q_{j0}\delta_0+q_{j1}\delta_1+
+q_{jc}\operatorname{Beta}(\alpha_j,\beta_j).
+\end{equation}
+Here $\delta_a$ is a point mass at $a$. Since $Y=1-X$, $q_{j0}$ gives the probability of observing $X=1$ conditional on measurement. We use $F_j$ also for its cumulative distribution. All six parameters depend on $(s,z)$. We sample $B_j$ independently given $(s,z)$, so different windows can be missing together through their common dependence on $z$.
+
+\subsection{Dependence beyond the cell state}
+
+To vary co-methylation without changing marginal distributions, draw a standard normal factor $\eta\in\mathbb R^{32}$ per cell and independent standard normal residuals $\xi_j$, separately from mask noise. With fitted loadings $v_j$ and strength $\gamma$, set
+\begin{align}
+g_j&=\frac{\gamma v_j^\top\eta+\xi_j}
+{\sqrt{1+\gamma^2\lVert v_j\rVert^2}},\nonumber\\
+X_j&=1-F_j^{-1}\big(\Phi(g_j)\big)\quad\text{if }M_j=1.
+\label{eq:copula}
+\end{align}
+With $\Phi$ the standard normal CDF, $\Phi(g_j)$ is uniform on $[0,1]$, so the generalized inverse of $F_j$ assigns the required probability to each endpoint and the interior. At $\gamma=0$, windows still share $z$. Turning off the copula removes only residual dependence.
+
+We train the encoder and decoder with a four-state cross-entropy, a beta negative log-density on interior observations and a KL penalty. We then freeze the decoder and fit the loadings on pairs of jointly observed training windows. Appendix~\ref{app:training} gives the normalization, selection and sampling details.
+
+\section{Experimental Setup}
+\paragraph{Data.}
+We fit each split separately on 10-kb windows in two mouse brain studies \citep{liu21,liu23} and one human brain study \citep{tian}. The first three splits in Table~\ref{tab:data} have overlapping training sets. The primary split holds out cells. For 10C and 12B we withhold an entire biological sample before refitting. We match held-out subclass counts exactly. No fitted model is transferred between species.
+
+\begin{table}[t]
+\caption{Training and held-out cells. The last column counts all held-out subclasses / those used in differential testing. Mouse and human matrices contain 272,544 and 308,814 windows, respectively.}
+\label{tab:data}
+\centering
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Split & Train & Held out & Subclasses\\
+\midrule
+Liu2023 cells & 4,675 & 1,169 & 22 / 3\\
+Liu2023 10C & 4,620 & 1,224 & 20 / 3\\
+Liu2023 12B & 4,738 & 1,106 & 19 / 3\\
+Liu2021 & 2,092 & 533 & 41 / 2\\
+Tian2023 & 6,054 & 1,523 & 73 / 3\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+These are development holdouts: their results were inspected during model development. Generation uses the genomic axis and target subclass quotas, not the held-out methylation fractions. Independent generation draws, randomized cell groupings and chromosome resampling quantify different sources of variation; none supplies additional independent biological samples.
+
+\paragraph{Comparators.}
+Independent ZOIB fits a zero-one-inflated beta distribution to each subclass and window after training-median imputation. Its endpoint masses therefore reflect completed training values. PCA-GMM fits subclass-specific Gaussian mixtures in a shared principal component space. Both return complete matrices. We also fit a neural model without a cell state and evaluate a conditional diffusion prior (DiT) in place of the default Gaussian.
+
+For the primary association comparison, two statistical controls use the \emph{same} mask draws. Both sample a coverage group from eight training groups per subclass and then generate masks from its window probabilities. One draws ZOIB values independently. The other, Grouped ZOIB-Copula, fits its own rank-32 copula. Neither shares a state between mask and value generation (Appendix~\ref{app:diagnostics}).
+
+\paragraph{Measured fractions.}
+Within each subclass and window, we compute the first Wasserstein distance $W_1$ between real and generated observed fractions with absolute transport cost. We average over valid windows and weight subclasses by held-out frequency. We separately sum absolute errors in the frequencies of exact zero and one among observations. Replacing every one by 0.999 costs only 0.001 per changed value but removes the entire atom.
+
+For the matched-mask diagnostic we apply the simDNAm mask to a fixed ZOIB draw. This equalizes synthetic observation positions, not fitting procedures. We report endpoint errors pooled over observations and averaged over eligible subclass--window pairs. We also recompute $W_1$ on this common support (Appendix~\ref{app:diagnostics}).
+
+\paragraph{Cell coverage and mixing.}
+Let $R=d^{-1}\sum_j B_j$ be a cell's missing fraction. For the empirical held-out law $\widehat P_s$ of $R$, its generated counterpart $G_s$ and held-out frequency $w_s$, define
+\begin{equation}
+\Dcell=\sum_s w_s W_1(\widehat P_s,G_s).
+\label{eq:cell}
+\end{equation}
+With equal sample sizes we average absolute differences between sorted rates within each subclass. Pooling cells first could hide errors by matching cells of different subclasses. We report rate differences in percentage points (pp) and use fractions in formulas.
+
+To assess neighborhood mixing, we measure the inverse Simpson index of real versus synthetic origin (miLISI) in a feature space fitted on real training cells (Appendix~\ref{app:distance}). Values near two indicate balance. This does not test transfer from synthetic training data to real examples \citep{tstr}.
+
+\paragraph{Spatial dependence.}
+Within subclasses we compute Pearson correlations across cells jointly observed at each pair of autosomal windows. We average correlations by genomic distance and subtract each series' own 5--10 Mb mean. Profile error averages absolute differences between centered real and synthetic curves, weighting five bins and eligible subclasses equally. We also report the signed excess at 10 kb. These summaries evaluate the average distance pattern, not the accuracy of individual pair estimates (Appendix~\ref{app:distance}).
+
+\begin{table*}[t]
+\caption{\textbf{Generation at native coverage.} S: simDNAm. Z: Independent ZOIB (complete matrices). Each split uses one fixed draw per method. Endpoints and cell coverage are errors in pp. The last two columns are signed excess correlations at 10 kb relative to 5--10 Mb, without covariate adjustment. Smaller errors are better; excess should match the real reference.}
+\label{tab:main}
+\centering\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{Observed $W_1$}&\multicolumn{2}{c}{Endpoints}&$\Dcell$&\multicolumn{2}{c}{Profile error}&\multicolumn{2}{c}{Excess correlation}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-6}\cmidrule(lr){7-8}\cmidrule(l){9-10}
+Split&S&Z&S&Z&S&S&Z&Real&S\\
+\midrule
+Liu2023 cells & .04414 & .04590 & 0.72 & 6.42 & 1.929 & .00316 & .00494 & .00736 & .00409\\
+Liu2023 10C & .04206 & .04398 & 3.18 & 3.93 & 3.411 & .00277 & .00411 & .00815 & .00734\\
+Liu2023 12B & .04219 & .04461 & 1.49 & 5.49 & 2.998 & .00238 & .00235 & .00599 & .00156\\
+Liu2021 & .07439 & .07139 & 0.42 & 5.94 & 3.005 & .00229 & .00679 & .01030 & .00678\\
+Tian2023 & .06493 & .06160 & 0.41 & 8.27 & 2.787 & .00268 & .00257 & .00428 & $-.00026$\\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_fidelity.pdf}
+\caption{\textbf{Marginal fidelity under identical synthetic masks.} (a) Fractions of all 318,603,936 entries in the Liu2023 cell holdout. (b--d) Each line connects simDNAm and a fixed Independent ZOIB draw with the simDNAm mask applied. Lower is better. Endpoint error sums absolute discrepancies in observed zero and one frequencies (pp), pooled in (b) and computed within subclass--window pairs in (c). Panels (c,d) use the same eligible pairs. Exact values are in Table~\ref{tab:matched}.}
+\label{fig:fidelity}
+\end{figure*}
+
+\paragraph{Association across cells.}
+We split 1-Mb blocks into disjoint sets A and B. For every cell, we measure missingness on A and compute three summaries on observed windows in B: mean methylation and the fractions at zero and one. We compute each summary's Spearman correlation with missingness within subclass, then reverse A and B. A second diagnostic compares mean summary levels in quartiles of \emph{observed} coverage defined on training data. Both diagnostics average absolute real--synthetic discrepancies over common support. Correlations test ordering; quartile means also capture offsets in level.
+
+\section{Methylome Generation Fidelity}
+\subsection{Window distributions under identical masks}
+At native coverage, simDNAm has lower pooled endpoint error than Independent ZOIB on each split (Table~\ref{tab:main}). On Tian2023, for example, endpoint error falls from 8.27 to 0.41 pp even as $W_1$ rises from 0.06160 to 0.06493. Reproducing endpoint counts does not ensure a better fit to the whole distribution.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_association.pdf}
+\caption{\textbf{Association between missingness and measured methylation on the Liu2023 cell split.} (a--c) Signed Spearman correlations by subclass for the real holdout, Grouped ZOIB-Copula and simDNAm. We average the two genomic directions and, for generated cells, three draws. The dotted line separates subclasses with fewer than ten cells. (d) Absolute errors in correlation and coverage-conditioned levels. Points are three-seed means; whiskers span the range of draws, not a confidence interval.}
+\label{fig:association}
+\end{figure*}
+
+\begin{table*}[t]
+\caption{\textbf{Sensitivity of association errors to sample size.} Mean absolute errors (MAE) across the three methylation summaries on the primary split, averaged over three generation draws. Correlation columns require a minimum number of paired cells per subclass. Level columns require a minimum per coverage stratum. Support is common to all methods and draws within each column.}
+\label{tab:assoc}
+\centering\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{Spearman MAE}&\multicolumn{2}{c}{Level MAE (pp)}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Generator & $n\geq 3$ & $n\geq 10$ & $n\geq 1$ & $n\geq 5$\\
+\midrule
+simDNAm & 0.209 & 0.136 & 0.887 & 0.605\\
+Grouped ZOIB-Copula & 0.740 & 0.730 & 2.073 & 2.041\\
+Independent ZOIB + grouped mask & 1.182 & 1.251 & 1.954 & 1.952\\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+Applying the simDNAm mask to the complete ZOIB draw reduces its pooled endpoint error on every split. Yet it increases its average subclass--window endpoint error on every split (Table~\ref{tab:matched}). Pooling weights observations rather than windows and allows signed errors to cancel.
+
+With observation positions held fixed, simDNAm has lower window-wise endpoint error on all five splits (Figure~\ref{fig:fidelity}). The exact-one component improves on all five and the exact-zero component on only two (Table~\ref{tab:atoms}). Pooled endpoint error favors simDNAm on four splits. The exception is 10C: simDNAm underestimates the exact-one fraction by 2.75 pp, giving a pooled error of 3.18 pp versus 1.30 pp for masked ZOIB. The shared-support $W_1$ favors simDNAm on the three Liu2023 splits and masked ZOIB on Liu2021 and Tian2023. Matching masks rules out observation positions alone as the explanation for the window-wise advantage. It cannot undo the training imputation used by ZOIB.
+
+\subsection{Coverage and neighborhood mixing}
+The mean $\Dcell$ for simDNAm is 2.826 pp across the five splits. The rank correlation between generated and held-out window missingness rates ranges from 0.936 to 0.987, yet coverage shifts in both sample holdouts. On 10C and 12B, simDNAm generates 18.06\% and 18.86\% missing entries, below the observed 21.31\% and 21.56\%. On the primary split, a model retrained without a cell state has better mixing than simDNAm (1.831 versus 1.800) despite substantially worse coverage (Table~\ref{tab:ablation}).
+
+\subsection{Spatial co-methylation}
+simDNAm has lower profile error than Independent ZOIB on three splits, but underestimates the adjacent-window excess on all five. In Tian2023 the real excess of 0.00428 becomes $-0.00026$. In a separate matched-window analysis of real cells, the adjusted excess is near 0.005 in all three studies (Appendix~\ref{app:distance}).
+
+\subsection{How does methylation vary with coverage?}
+On the primary split, Grouped ZOIB-Copula has slightly lower cell coverage and mean distance-profile errors than simDNAm. Does it also reproduce the association between coverage and measured values?
+
+\begin{table*}[t]
+\caption{\textbf{Paired component ablations on Liu2023 cells.} Means of three generation seeds with fixed fitted weights for each variant; parentheses give sample SDs for $\Dcell$. Marginal, endpoint, cell and profile errors are better when smaller. Local mixing (miLISI) approaches 2 when real and synthetic cells mix evenly. The final two rows use exactly the same masks as the Gaussian model.}
+\label{tab:ablation}
+\centering
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Generator & Observed $W_1$ & Endpoint (pp) & $\Dcell$ (pp) & Profile error & miLISI\\
+\midrule
+DiT prior &.04406&0.389&2.070 (0.076)&.00263&1.799\\
+\model{} &.04423&0.462&1.908 (0.086)&.00281&1.800\\
+Fixed global latent mean &.04415&0.755&5.499 (0.001)&.00272&1.802\\
+Retrained without latent state &.04370&0.224&5.529 (0.001)&.00266&1.831\\
+\model{}, no copula &.04424&0.453&1.908 (0.086)&.00528&1.547\\
+\model{}, continuous values only &.17297&56.716&1.908 (0.086)&.00257&1.045\\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+For the exact-one fraction the mean signed correlation with missingness is $0.782$ in real cells. It is $0.727$ in simDNAm, $-0.175$ in Grouped ZOIB-Copula and $-0.920$ with independent ZOIB values under the same grouped masks (Figure~\ref{fig:association}). The two statistical controls reverse the average sign. Independent mask and value draws need not yield zero correlation: which windows enter a cell's summary depends on coverage. Disjoint blocks avoid a shared denominator but do not remove this selection effect.
+
+Averaging absolute correlation errors over all three summaries and 22 subclasses gives 0.209, 0.740 and 1.182, respectively (Table~\ref{tab:assoc}). Over three generation seeds the corresponding ranges are 0.185--0.240, 0.726--0.764 and 1.168--1.199. Requiring ten paired cells leaves 16 subclasses and preserves the ordering.
+
+Coverage-conditioned level errors are 0.887, 2.073 and 1.954 pp across 140 shared subclass--direction--stratum records from 21 subclasses. The statistical copula improves correlations relative to independent draws but does not improve these levels. Requiring five cells per stratum leaves 76 records from 12 subclasses, with the smallest error still from simDNAm. Table~\ref{tab:extended} compares grouped independent values and simDNAm on all five splits using one draw each. The fitted-copula comparison is confined to the primary split.
+
+\section{What Does Each Component Change?}
+\subsection{Endpoints, spatial dependence and the prior}
+
+On the primary split, removing the endpoint masses and sampling every measured value from the continuous beta component raises endpoint error from 0.462 to 56.716 pp (Table~\ref{tab:ablation}). Despite this failure, the profile error improves slightly. Conversely, turning off the copula changes marginal $W_1$ by only 0.00001, but profile error rises from 0.00281 to 0.00528, increasing for each of three generation seeds. Local mixing also drops. The paired intervention supports a contribution of the copula to this aggregate statistic on Liu2023, not a claim of accurate pairwise recovery.
+
+The Gaussian and diffusion priors yield similar scores. DiT has slightly lower marginal, endpoint and profile errors; the Gaussian sampler better matches cell coverage on this split. These draws share fitted components, so the differences provide no estimate of training stability. We use the Gaussian as the default because it samples directly, without iterative denoising.
+
+\subsection{What information does the cell state carry?}
+
+Removing all cell-specific latent variation has little cost for some metrics. Retraining without a latent state even lowers endpoint and marginal error. Its cost appears in the rows: $\Dcell$ rises from 1.908 to 5.529 pp. Fixing every latent to the global training mean without retraining yields a similar 5.499 pp.
+
+We probe the representation directly by holding out one of five folds of windows at a time, hiding both the values and their observation indicators from the encoder. For each of 1,169 held-out cells we compare the predictions from its own posterior mean with those from another cell of the same subclass. Swapping raises the average per-window negative log-likelihood from 0.71892 to 0.76552. The paired increase is 0.04659 (95\% exchange-block bootstrap interval 0.04054--0.05288), positive on average in all 22 subclasses.
+
+The factorization of the observed likelihood gives the change for cell $i$ as
+\begin{equation}
+\Delta\ell_i=\Delta\ell_{i,\mathrm{mask}}+
+(1-R_i)\Delta\ell_{i,\mathrm{obs}},
+\end{equation}
+where the second loss is normalized over observed windows only. Averaging the two contributions gives $0.03478+0.01181$: mask prediction accounts for 74.65\% of the total (71.83\% with retrained weights). The improvement on observed values alone is 0.01459 per measured window (95\% interval 0.01276--0.01647). The representation predicts both outputs, but much of its predictive information may reflect coverage or batch.
+
+This exchange tests prediction in a real cell. It cannot establish whether \emph{newly generated} cells reproduce the association between coverage and methylation in Figure~\ref{fig:association}.
+
+\subsection{How much shared variation is necessary?}
+\label{sec:bound}
+
+How much variation in coverage can arise from independent draws alone? For any model with independent mask draws conditional on a shared state $H$ and subclass $s$, write $a_s(H)=d^{-1}\sum_j p_j(s,H)$. The variance of $R$ decomposes as
+\begin{equation}
+\Var(R\mid s)=\Var(a_s(H)\mid s)+
+\E\left[\left.\frac{\sum_j p_j(1-p_j)}{d^2}\right|s\right].
+\end{equation}
+The second term is at most $1/(4d)$. At mouse genome scale, independent noise contributes a conditional standard deviation of at most 0.096 pp. In contrast, on the primary split the mean absolute deviation of real cells from their subclass medians is 5.341 pp.
+
+We quantify the resulting limitation using finite-support approximation \citep{kloeckner}. Let $\mathcal G_K$ contain the above generators for which $a_s(H)$ takes at most $K$ values within each subclass. Define
+\begin{equation}
+Q_K(P)=\inf_{1\leq |A|\leq K}\E_{R\sim P}\min_{a\in A}|R-a|.
+\end{equation}
+Here $K$ counts possible conditional mean rates, not latent dimensions. A scalar continuous state can support infinitely many rates.
+
+\begin{proposition}
+For fixed empirical targets, $\epsilon_d=1/(2\sqrt d)$ and $[x]_+=\max(x,0)$, the best attainable cell error satisfies
+\begin{equation}
+\begin{split}
+\sum_s w_s[Q_K(\widehat P_s)-\epsilon_d]_+
+&\leq \inf_{G\in\mathcal G_K}\Dcell\\
+&\leq \sum_s w_s Q_K(\widehat P_s).
+\end{split}
+\label{eq:bound}
+\end{equation}
+\end{proposition}
+The lower bound follows by coupling each generated rate to its conditional mean. The upper bound allows deterministic masks, so it need not preserve the missingness of any particular window. Appendix~\ref{app:proof} gives the proof and a finite-batch bound.
+
+\paragraph{A control that preserves window probabilities.}
+Within each subclass we sort training cells by $R$ and partition them into $K$ nearly equal groups, capped at the number of cells. Let $\pi_h$ be the group frequency and $p_{hj}$ the missing fraction of window $j$ in group $h$. We draw one group independently for each new cell, then draw its mask entries independently given the group. For every $K$,
+\begin{equation}
+\sum_h\pi_h p_{hj}=\widehat{\Pr}_{\rm train}(B_j=1\mid s).
+\label{eq:preserve}
+\end{equation}
+This preserves the training probabilities in expectation, not exact counts in a synthetic matrix. The extremes are independent windows ($K=1$) and resampling whole training masks (one cell per group).
+
+Moving from one to eight training groups reduces mean cell error from 5.687 to 2.772 pp, close to simDNAm's 2.826 pp (Table~\ref{tab:cell}; Figure~\ref{fig:overview}). Doubling to 16 groups improves mean error by only 0.154 pp. At 16 states the average capacity lower bound is 0.164 pp, well below the 2.568 pp error of whole-row resampling.
+
+\paragraph{A constraint from sample shift.}
+A generator preserving training probabilities $p^{\rm tr}_{sj}$ has expected missing fraction $\mu_s^{\rm tr}=d^{-1}\sum_j p^{\rm tr}_{sj}$. The absolute difference between means bounds $W_1$ from below. With $\bar R_s^{\rm test}$ the held-out subclass mean,
+\begin{equation}
+\Dcell\ \geq\ \sum_s w_s\left|\bar R_s^{\rm test}-\mu_s^{\rm tr}\right|.
+\label{eq:shift}
+\end{equation}
+This floor reaches 2.28 pp on 10C and 2.46 pp on 12B (Table~\ref{tab:extended}). Increasing $K$ cannot remove this discrepancy. The bound concerns the generated distribution, not each finite draw. It need not apply to simDNAm, which is not constrained to match training marginals exactly.
+
+\section{Application: Single-Window Tests}
+How much joint structure does a simulator need to compare two tests of differential methylation? We consider average directional recall under controlled shifts, not discovery of contiguous differentially methylated regions.
+
+\paragraph{Injecting known effects.}
+Within each eligible subclass we split cells into two balanced groups five times. For roughly 5\% of jointly testable windows, we move the treatment mean up or down by 0.6 pre-injection standard deviations (SD) using a bounded transformation. The SD is computed separately in each source from pooled observed values. The standardized change is shared, but the absolute shift can differ across sources and masks. We keep missing positions fixed during injection.
+
+We run two-sided Welch and Mann--Whitney $U$ tests \citep{welch,mann} on each injected matrix, applying Benjamini--Hochberg (BH) correction at 5\% separately per test \citep{bh}. Directional recall is the fraction of injected windows called significant with the correct sign. We also evaluate the difference $\Delta=\mathrm{Recall}_{\rm Welch}-\mathrm{Recall}_{U}$. We average over the five groupings, average subclasses equally within each split, take the absolute difference between synthetic and real results, then average across splits. For subclass-level errors we take the absolute difference before averaging subclasses. Appendix~\ref{app:testing} specifies the injection and evaluation panels.
+
+\begin{table*}[t]
+\caption{\textbf{Absolute errors relative to held-out tests, in pp.} Panel A fixes synthetic ZOIB values and changes their masks; the joint generator is a reference that also changes values. Panel B evaluates native outputs on a separate panel. Only compare rows within a panel. Subclass errors take absolute values before averaging subclasses.}
+\label{tab:tests}
+\centering
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+\multicolumn{7}{@{}l}{\textbf{A. Fixed-value experiment} (303--3,052 jointly testable windows per subclass)}\\
+Source & Welch recall & $U$ recall & $\Delta$ & Subclass Welch & Welch FDR & $U$ FDR\\
+\midrule
+ZOIB, complete &3.79&4.70&1.84&3.90&3.06&1.45\\
+ZOIB, one group &0.76&1.50&1.34&2.50&3.01&1.65\\
+ZOIB, eight groups &0.88&1.62&1.36&2.53&3.10&1.38\\
+ZOIB, resampled rows &0.70&1.44&1.35&2.26&2.98&1.89\\
+\model{} (reference) &1.38&2.20&1.65&1.54&2.65&1.53\\
+\midrule
+\multicolumn{7}{@{}l}{\textbf{B. Native generator outputs} (134--1,034 jointly testable windows per subclass)}\\
+Source & Welch recall & $U$ recall & $\Delta$ & Subclass Welch & Subclass $\Delta$ & Sign matches\\
+\midrule
+\model{} &1.59&4.05&2.55&2.54&3.26&5/5\\
+DiT &1.45&4.34&2.88&1.78&3.54&5/5\\
+Independent ZOIB &6.67&8.62&1.95&7.26&3.92&5/5\\
+PCA-GMM &4.17&4.02&8.19&6.59&8.41&4/5\\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\subsection{Fixing the values and changing the mask}
+
+We hold one fully observed ZOIB matrix fixed per split. All mask variants share group assignments, injected windows and directions. Across the 14 eligible subclass--split combinations, introducing a single-group mask reduces mean absolute Welch recall error from 3.79 to 0.76 pp and $U$ recall error from 4.70 to 1.50 pp (Table~\ref{tab:tests}A). The eight-group mask gives 0.88 and 1.62 pp. Although the latter improves $\Dcell$ in every split, its seed-averaged Welch recall error improves over one group only on Liu2021. The ranges over mask seeds overlap: 0.60--1.03 pp for one group and 0.57--1.03 pp for eight. We find no consistent additional benefit from grouping for this test.
+
+There is a reason to expect different sensitivities. For a prespecified window, conditional on the fixed complete matrix and group assignments for testing, each row independently draws a coverage group. By Eq.~\eqref{eq:preserve} the marginal law of the entire mask column is independent of $K$. A statistic of that column alone thus has the same distribution before cross-window selection. Sharing the group across windows changes the joint law of columns instead. The eligibility filter and BH threshold depend on multiple observations and tests; the argument does not establish equal corrected recall or false discovery rates (FDR).
+
+\subsection{Comparing generators at their native coverage}
+
+On a different common panel, \model{}, DiT and Independent ZOIB all reproduce the higher mean Welch recall in each split (Table~\ref{tab:tests}B). ZOIB has the smallest error in the split-level difference $\Delta$, but \model{} has the smallest subclass-level error. In the two Liu2021 subclasses, real differences are $+10.00$ and $-1.60$ pp. ZOIB predicts $+4.23$ and $+3.20$ pp. The signed errors nearly cancel, yielding a split error of 0.48 pp despite a mean subclass error of 5.28 pp. \model{} predicts $+12.31$ and $+0.80$ pp, also missing the reversal in the second subclass.
+
+Few injected windows can dominate these comparisons. In Tian2023 only 7--8 windows per grouping are injected in the native-output panel. This split accounts for 78.5\% of ZOIB's total Welch recall error. Across the four mouse splits alone the errors are 1.36, 1.19 and 1.79 pp for \model{}, DiT and ZOIB, respectively. Panels A and B use different intersections and targets. Their difference cannot be attributed to masking alone.
+
+Agreement weakens at smaller effects. On the primary split at 0.3 SD, empirical $U$-test FDR is 2.38\% on real cells and 9.68\% on simDNAm cells. Real and synthetic Welch tests also disagree in both whole-sample holdouts on whether any size on the evaluated grid meets the joint recall and FDR target at 0.6 SD (Appendix~\ref{app:testing}).
+
+\section{Discussion}
+The relevant unit of evaluation depends on the intended use of a synthetic methylome. Single-window tests on a screened panel can give similar average recall with a simple mask. For analyses of entire cells, matching coverage and measured fractions separately leaves their association undetermined. On the primary split, simDNAm reproduces this association more closely than statistical controls with competitive coverage and spatial profiles. The comparison measures observable summaries. It neither identifies the distribution of unobserved fractions nor establishes that a shared neural state is necessary.
+
+\paragraph{Why the distinction persists with exact marginals.}
+Consider a subclass with two equally common coverage states. On block A, the missing fraction is either zero or one. On a fully measured window in block B, let the methylation fraction equal the missing fraction on A. A second generator replaces that value by its complement. These generators have identical mask laws and identical observed-value distributions at every window, but the Spearman correlations are $+1$ and $-1$. Even exact marginal agreement therefore allows the largest possible correlation error. This construction illustrates the diagnostic, not an assumption that the fitted baselines attain exact marginals.
+
+\paragraph{Choosing a diagnostic.}
+For endpoint-sensitive analyses, matching the observation positions and inspecting zero and one separately exposes errors hidden by a small transport distance. For whole-cell analyses, a useful control retains a realistic coverage distribution but samples the measured values separately. A difference in signed correlations under this control can be informative even if the average methylation levels agree. For spatial analyses, a distance profile should be checked alongside the stability of individual pairs: in the real-data diagnostic, correlations between estimates from disjoint cell sets are only 0.013--0.064 across adjacent pairs (Appendix~\ref{app:distance}).
+
+\paragraph{Limitations.}
+A matching coverage rate does not locate runs of missing windows. Coverage shifts between biological samples, and the generator still underestimates short-range dependence even with the copula. Fraction data alone cannot separate spatially correlated technical effects from biological variation. Our perturbations use each source's own standard deviation and alter variances and ties. They do not validate donor-level inference or sample-size planning. Finally, the five development splits cover only brain tissue. A prospective evaluation on new samples is needed before applying these conclusions more broadly.
+
+\clearpage
+\section*{AI Disclosure Statement}
+Large language models assisted with framing the research questions, drafting and revising the English manuscript, interpreting results, preparing statistical comparison and evaluation code, and writing Python code for the figures. Reported values were checked against archived tables, and the matched-mask summaries were checked against the original scores. Reported numerical results were computed by the experimental code; language models did not generate methylation values.
+
+\section*{Impact Statement}
+
+Synthetic methylomes can provide known perturbations for testing statistical methods. Treating technical repeats as biological replication or using synthetic detection thresholds to plan recruitment could understate false discovery risk or sample requirements. Human data remain subject to the original studies' terms. We offer no differential privacy guarantee or assessment of membership inference. Whole-row resampling copies training masks and requires particular care before release.
+
+\begin{thebibliography}{18}
+\bibitem[Benjamini \& Hochberg(1995)]{bh}
+Benjamini, Y. and Hochberg, Y. Controlling the False Discovery Rate: A Practical and Powerful Approach to Multiple Testing.
+\emph{JRSS B}, 57, 289--300, 1995.
+
+\bibitem[Esteban et~al.(2017)]{tstr}
+Esteban, C., Hyland, S. L. and R\"atsch, G. Real-valued (Medical) Time Series Generation with Recurrent Conditional GANs.
+arXiv:1706.02633, 2017.
+
+\bibitem[Jaegle et~al.(2021)]{perceiver}
+Jaegle, A., et~al. Perceiver: General Perception with Iterative Attention.
+\emph{ICML}, 4651--4664, 2021.
+
+\bibitem[Kapourani et~al.(2021)]{scmet}
+Kapourani, C.-A., et~al. scMET: Bayesian modeling of DNA methylation heterogeneity at single-cell resolution.
+\emph{Genome Biology}, 22, 114, 2021.
+
+\bibitem[Kingma \& Welling(2014)]{vae}
+Kingma, D. P. and Welling, M. Auto-Encoding Variational Bayes.
+\emph{ICLR}, 2014.
+
+\bibitem[Kloeckner(2012)]{kloeckner}
+Kloeckner, B. Approximation by finitely supported measures.
+\emph{ESAIM: COCV}, 18, 343--359, 2012.
+
+\bibitem[Korsunsky et~al.(2019)]{harmony}
+Korsunsky, I., et~al. Fast, sensitive and accurate integration of single-cell data with Harmony.
+\emph{Nature Methods}, 16, 1289--1296, 2019.
+
+\bibitem[Li et~al.(2019)]{misgan}
+Li, S. C.-X., Jiang, B. and Marlin, B. MisGAN: Learning from Incomplete Data with Generative Adversarial Networks.
+\emph{ICLR}, 2019.
+
+\bibitem[Liu et~al.(2021)]{liu21}
+Liu, H., et~al. DNA methylation atlas of the mouse brain at single-cell resolution.
+\emph{Nature}, 598, 120--128, 2021.
+
+\bibitem[Liu et~al.(2023)]{liu23}
+Liu, H., et~al. Single-cell DNA methylome and 3D multi-omic atlas of the adult mouse brain.
+\emph{Nature}, 624, 366--377, 2023.
+
+\bibitem[Mann \& Whitney(1947)]{mann}
+Mann, H. B. and Whitney, D. R. On a Test of Whether one of Two Random Variables is Stochastically Larger than the Other.
+\emph{Annals of Mathematical Statistics}, 18, 50--60, 1947.
+
+\bibitem[Peebles \& Xie(2023)]{dit}
+Peebles, W. and Xie, S. Scalable Diffusion Models with Transformers.
+\emph{ICCV}, 2023.
+
+\bibitem[Song et~al.(2024)]{scdesign}
+Song, D., et~al. scDesign3 generates realistic in silico data for multimodal single-cell and spatial omics.
+\emph{Nature Biotechnology}, 42, 247--252, 2024.
+
+\bibitem[Song et~al.(2021)]{ddim}
+Song, J., Meng, C. and Ermon, S. Denoising Diffusion Implicit Models.
+\emph{ICLR}, 2021.
+
+\bibitem[Tian et~al.(2023)]{tian}
+Tian, W., et~al. Single-cell DNA methylation and 3D genome architecture in the human brain.
+\emph{Science}, 382, eadf5357, 2023.
+
+\bibitem[Wang et~al.(2023)]{wang}
+Wang, X., Asif, H. and Vaidya, J. Preserving Missing Data Distribution in Synthetic Data.
+\emph{WWW}, 2110--2121, 2023.
+
+\bibitem[Weinberger et~al.(2026)]{methylvi}
+Weinberger, E., et~al. Probabilistic modelling of single-cell bisulfite sequencing data with MethylVI.
+\emph{Nature Machine Intelligence}, 8, 789--805, 2026.
+
+\bibitem[Welch(1947)]{welch}
+Welch, B. L. The generalization of Student's problem when several different population variances are involved.
+\emph{Biometrika}, 34, 28--35, 1947.
+\end{thebibliography}
+
+\clearpage
+\appendix
+\onecolumn
+
+\section{Data, Fitting and Generation}
+\label{app:training}
+
+\paragraph{Inputs and access.}
+We retain the native 10-kb windows on mm10 for mouse and hg38 for human. We align matrices by region name and order, retain exact zeros and mark missing entries as NaN. The source atlases are available through GEO: Liu2023 (GSE213221, GSE215213, GSE215342, GSE230224, GSE230226), Liu2021 (GSE130553, GSE131354, GSE131360) and Tian2023 (GSE167119, GSE167577, GSE167978). The original studies describe data collection, permissions and access conditions.
+
+\paragraph{Splits.}
+Cell splits stratify by source and subclass, allocating approximately 80\% to training and filtering classes with fewer than ten training cells under the preprocessing rule. Liu2021 and Tian2023 combine existing training and held-out subsets across sources. The two whole-sample splits remove 10C\_190411 or 12B\_190314 before fitting. In Table~\ref{tab:data} order, the internal neural fitting/validation counts are 4,206/469, 4,157/463, 4,263/475, 1,882/210 and 5,445/609. Grouped masks and whole-row resampling use all outer training masks. The generation template supplies subclass quotas, cell identifiers and the genomic axis, not held-out fractions. Held-out data enter evaluation, the calculation of capacity bounds and the column-shift diagnostic.
+
+\paragraph{Model fitting.}
+The encoder uses four-head cross-attention and self-attention. We initialize six baseline biases per subclass and window from training frequencies and shrunk moments. Beta shapes are softplus-transformed and constrained to $[0.06,90]$. Interior observations are clipped to $[10^{-6},1-10^{-6}]$ for scoring. We average the four-state cross-entropy over sampled entries, the negative beta log-density over interior entries only, and the KL term over latent dimensions. The KL weight rises to 0.012 over six epochs. The first two terms have different denominators; the training objective is therefore distinct from the per-window predictive loss used in the latent swap.
+
+For the Liu2023 retraining ablation, AdamW uses a learning rate of $4\times10^{-4}$ for regular parameters and $9\times10^{-5}$ for baseline biases. Each step encodes up to 24 cells and decodes 3,072 windows drawn with replacement. Validation uses 2,560 fixed windows. Within a 12-epoch budget, selection retains epochs 12 and 6 for the latent and no-latent models, respectively. The latter refits the decoder and copula using only subclass and window inputs. The fixed-mean variant instead keeps the trained decoder and substitutes the global training latent mean.
+
+\paragraph{Sampling the aggregate posterior.}
+For independent $a_i\sim\mathcal N(0,1)$ and $e\sim\mathcal N(0,I)$, we implement Eq.~\eqref{eq:prior} without factorizing a dense covariance:
+\begin{equation}
+z=m_s+\frac{1}{\sqrt{|I_s|}}\sum_{i\in I_s}a_i(\mu_i-m_s)
++\sqrt{\frac{1}{|I_s|}\sum_{i\in I_s}\sigma_i^2}\odot e .
+\end{equation}
+The centered means contribute the between-cell covariance, and the last term contributes the mean diagonal posterior covariance.
+
+\paragraph{Copula and diffusion comparator.}
+At each training cell's posterior mean, we map interior observations to normal scores. For endpoint observations we use conditional means of the corresponding truncated normal intervals. Randomized low-rank decomposition after subclass centering initializes the loadings. In the Liu2023 retraining experiment we fit them for 480 Adam steps at learning rate 0.0015, sampling 72 cells, 600 random pairs and 312 pairs at each of 10, 100 and 1,000 kb per step. Jointly observed, distinct windows contribute to a pairwise log-likelihood ratio with a penalty of 0.08 on deviations from initialization.
+
+DiT uses two layers, four heads, adaLN-Zero, velocity prediction, a 1,000-step cosine schedule and 50 DDIM steps. The primary split selects epoch 95 of 100. Internal validation considers distance-related correlation error and source mixing for $\gamma\in\{0.75,1.5,2.5,4,6,8,12\}$. The selected strength is 0.75 for 12B and 1.5 otherwise. Gaussian sampling reuses the selected weights and strength; these experiments do not measure end-to-end cost if diffusion training and selection were removed.
+
+\paragraph{Replication and computation.}
+Each generation ablation model is fitted once with seed 42. The exchange diagnostic assigns a donor within the same subclass by swaps or three-cell cycles, using every cell once as a donor. We resample the 581 exchange blocks within subclasses, keeping their members together. A one-sided randomization over 20,000 block rotations gives $p=1/20{,}001$ for the four-state loss, conditional on the fitted model, targets and exchange blocks. Generation and disk writing for one Gaussian draw take 94.68 and 85.74 seconds on 10C and 12B (RTX A6000), and 40.07 and 80.11 seconds on Liu2021 and Tian2023 (RTX PRO 5000 72 GB Blackwell). These timings exclude initialization and prior fitting and should not be compared across devices.
+
+\section{Coverage Capacity and Finite Samples}
+\label{app:proof}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{fig_generation.pdf}
+\caption{\textbf{What changes when generating methylomes?} (a) Within-subclass cell missingness error on the Liu2023 cell split. Column shifts use the held-out mask; groups and row resampling use training masks. The dashed line is the one-state lower bound. (b,c) Paired Liu2023 ablations isolate endpoint masses and residual dependence, respectively. (d) Mean absolute directional recall errors on five splits at 0.6 SD, varying masks on the same complete synthetic values. All panels show errors; lower is better.}
+\label{fig:overview}
+\end{figure}
+
+\begin{table}[htbp]
+\caption{\textbf{Within-subclass cell missingness distance in pp.} The bound is for $K=1$. Shift independently rotates held-out columns within each subclass and is a diagnostic only. Groups and row resampling use training masks. These controls and shifts average three seeds; \model{} and DiT use a single seed (42). The last row weights the five splits equally.}
+\label{tab:cell}
+\centering
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}
+\toprule
+Split & Bound & Shift & $K=1$ & $K=8$ & $K=16$ & Rows & \model{} & DiT\\
+\midrule
+Liu2023 cells&5.246&5.568&5.518&1.763&1.490&1.396&1.929&2.126\\
+Liu2023 10C&5.310&5.693&5.474&2.792&2.658&2.623&3.411&2.992\\
+Liu2023 12B&5.425&5.661&5.587&3.092&3.055&3.037&2.998&2.326\\
+Liu2021&4.712&5.230&5.669&3.258&3.081&3.010&3.005&2.791\\
+Tian2023&5.842&6.092&6.185&2.956&2.808&2.775&2.787&3.021\\
+\midrule
+Mean&5.307&5.649&5.687&2.772&2.618&2.568&2.826&2.651\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{proof}[Proof of Proposition 1]
+Fix a subclass and let $A$ be the support of the generated conditional mean $a_s(H)$. By conditional independence,
+$\Var(R_g\mid s,H)=d^{-2}\sum_j p_j(1-p_j)\leq 1/(4d)$ for a generated row $R_g$. Thus $\E|R_g-a_s(H)|\leq\epsilon_d$. For any coupling of real and generated rates $R_r,R_g$, the distance to $A$ is 1-Lipschitz, so
+\[
+\E|R_r-R_g|\ \geq\ \E\,\operatorname{dist}(R_r,A)-\E\,\operatorname{dist}(R_g,A)
+\ \geq\ Q_K(\widehat P_s)-\epsilon_d.
+\]
+Infimizing over couplings and truncating the lower bound at zero gives the first inequality. For the upper bound, assign observed rates to nearest optimal centers. Within each nonempty group one may choose an observed median as center without increasing the objective. Draw a center $a$ with its group frequency and return a deterministic row missing exactly $da$ windows. The integer $da$ exists because the center was observed. Bernoulli probabilities in $\{0,1\}$ satisfy conditional independence. Coupling each real rate to its own center costs $Q_K(\widehat P_s)$. Weighting the two bounds over subclasses proves Eq.~\eqref{eq:bound}. This construction need not satisfy column-marginal constraints.
+\end{proof}
+
+\paragraph{Finite generated batches.}
+Fix the reference data, fitted model and subclass counts. Let $\widehat D$ be the empirical version of Eq.~\eqref{eq:cell}. The distance-to-support argument applies to each batch and yields the population lower bound in expectation. For independent generated cells, $U_i=|R_i-a_{s_i}(H_i)|$ has $\E U_i\leq\epsilon_d$ and $\E U_i^2\leq\epsilon_d^2$. Applying Chebyshev's inequality to their average yields, with probability at least $1-\alpha$,
+\[
+\widehat D\ \geq\ \sum_s w_s Q_K(\widehat P_s)-\epsilon_d\left(1+\frac{1}{\sqrt{N\alpha}}\right).
+\]
+For Liu2023 cells the weighted one-center cost is 5.3414 pp and $\epsilon_d$ is 0.0958 pp, giving a 5.233 pp lower bound at $\alpha=0.05$. The diagnostic column shifts induce dependence across rows, so this batch guarantee does not apply to them.
+
+\paragraph{Computing the bound.}
+Sort the $n$ subclass rates $r_1\leq\ldots\leq r_n$. Let $c(i,j)$ be the sum of absolute deviations of $r_i,\ldots,r_j$ from their median. Optimal one-dimensional nearest-center assignments can use contiguous intervals. Starting at $T(0,0)=0$ and $T(0,j>0)=+\infty$, use
+\[
+T(k,j)=\min_{k-1\leq i<j}\{T(k-1,i)+c(i+1,j)\},\qquad Q_K=T(\min(K,n),n)/n .
+\]
+Prefix sums give constant-time interval costs. The algorithm uses $O(Kn^2)$ time and $O(n^2)$ space with stored interval costs. Small cases of size 1 to 10 were checked against enumeration. We truncate negative lower bounds before weighting subclasses.
+
+\paragraph{Training groups.}
+Let $P_{\rm tr}$ be the empirical training distribution in a subclass and $\bar r_h$ the mean rate in group $h$. Coupling a uniformly sampled training row to a new row from its group $h(i)$ gives
+\[
+W_1(\widehat P_s,G_s)\leq W_1(\widehat P_s,P_{\rm tr})
++\frac{1}{n_{\rm tr}}\sum_i|r_i^{\rm tr}-\bar r_{h(i)}|+\epsilon_d .
+\]
+Increasing the number of groups can reduce within-group dispersion but need not remove train--test differences. We use $K=1,2,4,8,16$ and whole-row resampling. Seeds 42, 43 and 44 reuse training row indices and per-window uniform noise across group counts.
+
+\section{Spatial Dependence and Cell Mixing}
+\label{app:distance}
+
+\paragraph{Evaluation pairs.}
+We bin distances between genomic starts into 10, 20--50, 60--100, 110--500 and 510--2,000 kb, using 5--10 Mb as the reference. Each pair requires at least 30 jointly observed cells in each evaluated matrix and each bin at least 300 pairs. We exclude pairs used for model selection. Minimum held-out subclass sizes are 100 in mouse and 50 in human, leaving 3, 3, 3, 1 and 3 subclasses in Table~\ref{tab:data} order. Spearman correlations of real and generated window missing rates range from 0.936 to 0.987. On 10C and 12B the overall missing fractions of \model{} are 18.06\% and 18.86\%, below the observed rates.
+
+\paragraph{Real-data diagnostic.}
+A separate analysis uses some training cells. We match four windows $A,B,C,D$ at starts $x,x+d',x+h,x+h+d'$ and use the same cells observed at all four. After regressing out covariates including cell-wide methylation, observation rate and batch, we compute $(r_{AB}+r_{CD}-r_{AC}-r_{BD})/2$. We average equally over subclasses within source and then over sources. With cells fixed, 10,000 whole-autosome bootstrap draws give 95\% intervals for adjacent-window excess correlation of 0.00505 [0.00464, 0.00554] in Liu2023, 0.00539 [0.00443, 0.00642] in Liu2021 and 0.00533 [0.00458, 0.00615] in Tian2023. All 22 eligible source--subclass combinations are positive. Across the same adjacent pairs, correlations between the estimates from disjoint real cell sets are just 0.064, 0.029 and 0.013, respectively. The average distance effect does not identify biological interactions at specific pairs.
+
+\paragraph{Local mixing.}
+We fit median imputation, ANOVA feature selection (up to 50,000 windows) and 50-component PCA on real training data. For each cell we use 30 Euclidean neighbors in this space, compute the inverse Simpson index of real versus synthetic origin \citep{harmony}, then average subclass medians equally. This miLISI does not rely on a two-dimensional visualization.
+
+\section{Differential Methylation Protocol and Sensitivity}
+\label{app:testing}
+
+\paragraph{Common testable sets.}
+We select up to three of the largest subclasses per split with at least 40 held-out cells. Each of five balanced groupings is balanced within source when source labels are available. Eligible windows require at least ten finite observations per group, a positive sum of the group variances and feasible shifts of one SD in both directions across all compared sources and groupings. Panel A of Table~\ref{tab:tests} starts from 30,000 candidate windows per subclass and intersects the real, \model{}, complete ZOIB and nine masked ZOIB variants (three masks by three seeds). Panel B uses 10,000 candidates and intersects the real matrix and all four generators. We sample approximately 5\% of an intersection without replacement per grouping, alternating signs. Panel A averages errors computed separately by seed. Its 6,720 records are repeated measurements of 14 subclass--split combinations, 12 sources, five groupings, four effect sizes and two tests.
+
+\paragraph{Bounded changes.}
+Let $\bar x$ denote the treatment mean before injection and $\sigma$ the sample SD of pooled finite observations from both groups. For $t=\delta\sigma$, transform observed treatment values by
+\[
+x'=\begin{cases}
+x+(1-x)t/(1-\bar x),&\text{increase},\\
+x(1-t/\bar x),&\text{decrease}.
+\end{cases}
+\]
+For $t\leq\min(\bar x,1-\bar x)$, values stay in $[0,1]$ and the treatment mean moves by exactly $\pm t$. Controls, missing entries and other windows remain unchanged. The largest recorded standardized-shift discrepancy in panel A is below $4\times10^{-14}$. The $U$ test uses average ranks, tie-adjusted variance and continuity correction. Direction is the sign of the mean difference or centered $U$ statistic. A significant injected window in the wrong direction is not a correct directional detection. Empirical FDR averages the proportion of discoveries at uninjected windows, assigning zero to replicates with no discoveries.
+
+\begin{table}[ht]
+\centering
+\caption{Native-output panel at 0.6 SD. Each entry gives directional recall / empirical FDR in percent. Groupings are averaged within subclass, followed by an equal average across subclasses.}
+\label{tab:absolute}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Split & Real Welch & \model{} Welch & Real $U$ & \model{} $U$\\
+\midrule
+Liu2023 cells &95.45 / 3.65&95.76 / 4.65&88.31 / 3.44&90.73 / 4.93\\
+Liu2023 10C &97.23 / 2.72&98.01 / 4.23&93.51 / 2.86&96.53 / 4.10\\
+Liu2023 12B &95.55 / 3.33&97.16 / 5.30&90.50 / 3.65&91.89 / 5.29\\
+Liu2021 &44.50 / 2.59&41.76 / 2.66&40.30 / 1.66&35.21 / 2.31\\
+Tian2023 &38.57 / 0.00&41.07 / 3.00&15.71 / 0.00&24.05 / 1.67\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Sensitivity.}
+At 0.3 SD, both tests have zero recall on Tian2023 real cells and 0.95\% on synthetic cells. At 1 SD, both tests reach 100\% recall on real and synthetic cells across the three Liu2023 splits. Under a zero effect, any rejection yields a false discovery proportion of one. Across 15 subclass--grouping combinations on the primary split, Welch makes at least one rejection in one real and three synthetic combinations. These few technical repeats give limited precision for nominal FDR calibration.
+
+\paragraph{Sample-size check.}
+In the largest subclass we use nested samples of 20, 40, 60, 80 and 100 cells per group, omitting unsupported sizes. If fewer than 100 windows are common to all sizes, we remove the smallest size until the intersection qualifies. At 0.6 SD, both real and synthetic Welch tests first reach recall of at least 80\% with empirical FDR at most 5\% at 100 cells per group on the primary split. On 10C and 12B, real Welch first meets both thresholds at 60 and 80 cells per group, respectively, but synthetic Welch never meets both on the evaluated grid. On Liu2021 and Tian2023 neither source qualifies, with available grids of 20, 40 and 60 in the former and only 40 in the latter. These are discrete observations, not a calibrated power curve.
+
+\clearpage
+\section{Statistical Comparators and Observation Diagnostics}
+\label{app:diagnostics}
+
+\textbf{Value model.} The archived Independent ZOIB fits after filling missing training entries with the corresponding training-window median, using the median of available training-window medians as a fallback. Within each subclass and window, the frequencies of exact zeros and ones determine the endpoint masses. The interior distribution uses beta moment estimates with population variance, with an atom at the interior mean for singular moments. Completing the training values before this fit can either introduce an endpoint or change the observed proportion of an existing endpoint. A common observation mask at evaluation does not undo this fitting choice.
+
+\textbf{Association controls.} We sort training cells by their missing fraction separately in each subclass and partition them into up to eight nearly equal groups (Section~\ref{sec:bound}). For Grouped ZOIB-Copula, we transform the observed training values with the fitted ZOIB margins and fit a separate rank-32 factor model to jointly observed training pairs for 480 steps, with $\gamma=1.5$. We use independent streams for mask groups and value draws. For seeds 42, 43 and 44, the two statistical controls share identical generated masks within each seed. These fits use the outer training cells; the neural fits reserve an internal validation set.
+
+\textbf{Common-mask comparison.} The complete ZOIB matrix, a copy masked at the synthetic observations of simDNAm, and the native simDNAm draw share the subclass sequence and genomic axis. Applying the mask by row order controls which entries contribute without asserting any biological pairing of synthetic cells. Aggregate proportions count every observed entry once in its own matrix. For subclass--window scores, we require at least one measured value in the held-out data and in each of the three synthetic matrices. We weight eligible windows equally within a subclass and weight subclasses by held-out cell frequency. The endpoint score is the sum of absolute errors in the proportions at zero and one; the marginal score uses the same eligible windows. Masked ZOIB is an evaluation intervention, not a generator that can run without simDNAm.
+
+\begin{table}[htbp]
+\centering
+\caption{\textbf{Matched-mask comparison.} Triplets: complete Independent ZOIB / the same draw with the simDNAm mask / native simDNAm. Window-wise endpoints and $W_1$ use the same eligible subclass--window pairs. This support may differ from the native comparisons in Table~\ref{tab:main}. Lower errors are better.}
+\label{tab:matched}
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Split & Pooled endpoints (pp) & Window endpoints (pp) & Observed $W_1$ \\
+\midrule
+Liu2023 cells & $6.42\,/\,2.55\,/\,0.72$ & $10.35\,/\,10.57\,/\,9.30$ & $0.04531\,/\,0.04631\,/\,0.04414$\\
+Liu2023 10C & $3.93\,/\,1.30\,/\,3.18$ & $10.07\,/\,10.22\,/\,9.33$ & $0.04346\,/\,0.04413\,/\,0.04206$\\
+Liu2023 12B & $5.49\,/\,1.71\,/\,1.49$ & $10.09\,/\,10.26\,/\,9.09$ & $0.04404\,/\,0.04481\,/\,0.04219$\\
+Liu2021 & $5.94\,/\,2.11\,/\,0.42$ & $16.38\,/\,16.81\,/\,16.52$ & $0.07091\,/\,0.07266\,/\,0.07439$\\
+Tian2023 & $8.27\,/\,5.48\,/\,0.41$ & $14.52\,/\,15.09\,/\,14.82$ & $0.06113\,/\,0.06348\,/\,0.06493$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+\begin{table}[htbp]
+\centering
+\caption{\textbf{Endpoint components in pp.} Method order follows Table~\ref{tab:matched}. Signed differences are synthetic minus real. The sum of their absolute values gives the pooled error before rounding. Window errors take absolute differences before averaging.}
+\label{tab:atoms}
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{Signed pooled difference}&\multicolumn{2}{c}{Window-wise MAE}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Split & Exact zero & Exact one & Exact zero & Exact one\\
+\midrule
+Liu2023 cells & $-0.40\,/\,-0.46\,/\,+0.14$ & $+6.02\,/\,+2.09\,/\,+0.58$ & $2.25\,/\,2.29\,/\,2.33$ & $8.10\,/\,8.28\,/\,6.97$\\
+Liu2023 10C & $-0.68\,/\,-0.75\,/\,-0.43$ & $+3.25\,/\,-0.54\,/\,-2.75$ & $2.25\,/\,2.28\,/\,2.17$ & $7.82\,/\,7.94\,/\,7.15$\\
+Liu2023 12B & $-0.63\,/\,-0.70\,/\,-0.35$ & $+4.86\,/\,+1.02\,/\,-1.14$ & $2.22\,/\,2.26\,/\,2.18$ & $7.87\,/\,8.01\,/\,6.91$\\
+Liu2021 & $-0.25\,/\,-0.36\,/\,+0.12$ & $+5.69\,/\,+1.75\,/\,+0.30$ & $2.93\,/\,2.98\,/\,3.15$ & $13.45\,/\,13.83\,/\,13.37$\\
+Tian2023 & $-1.31\,/\,-1.10\,/\,-0.07$ & $+6.96\,/\,+4.39\,/\,-0.34$ & $3.33\,/\,3.43\,/\,3.73$ & $11.19\,/\,11.66\,/\,11.09$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\clearpage
+\textbf{Observable cross-window association.} We assign each 1-Mb genomic block a fixed half by hashing the chromosome and zero-based block index with SHA-256. An even first byte selects A, and an odd byte selects B. For each cell with missing fraction $R_A$ on A, we compute the observed mean and observed fractions of zero and one on B; we also reverse the roles of A and B. Each endpoint denominator is the number observed on the summary half. We evaluate within-subclass Spearman correlations with the \textbf{missing} fraction; signs for the observed fraction would be reversed. A correlation requires at least three cells with paired summaries and nonconstant values for both variables. A sensitivity analysis requires at least ten. Using disjoint windows avoids a common denominator for the two cell summaries, but allows correlations induced by selection of measured windows, source composition or technical variation.
+
+\textbf{Coverage-conditioned curves.} We compute training quartiles of the \textbf{observed} fraction within each subclass for the predictor half, using linear interpolation and assigning boundary ties to the higher bin. We keep these cutpoints for the real holdout and all generated cells. For each stratum we average the observed methylation summaries over cells, giving equal weight to cells regardless of the number of measured windows. Absolute errors are expressed in percentage points. The shared comparison uses strata represented in real and all compared synthetic sources and seeds; a sensitivity analysis requires at least five cells per stratum. Empty strata are not assigned zero error or refilled by moving cutpoints. Averaging proceeds over eligible strata, the two subset directions, subclasses and then generation seeds. The stratified curves and the correlation estimates answer different questions: correlation measures monotone association, while the curve error includes each method's offset in mean levels.
+
+\begin{table}[htbp]
+\centering
+\caption{\textbf{One draw per split.} Pairs compare Independent ZOIB with eight coverage groups / simDNAm. Correlation requires at least three cells with nonconstant paired values. Level errors require nonempty matched strata. Counts are eligible subclasses for correlation and eligible subclass--direction--stratum records for levels. The floor in Eq.~\eqref{eq:shift} assumes training missingness marginals are preserved in expectation.}
+\label{tab:extended}
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Split & Spearman MAE & Level MAE (pp) & Subclasses & Records & Floor (pp)\\
+\midrule
+Liu2023 cells & $1.168\,/\,0.240$ & $2.132\,/\,0.975$ & $22$ & $147$ & $0.564$\\
+Liu2023 10C & $1.226\,/\,0.218$ & $1.856\,/\,1.048$ & $19$ & $126$ & $2.279$\\
+Liu2023 12B & $1.232\,/\,0.213$ & $2.184\,/\,0.798$ & $19$ & $132$ & $2.459$\\
+Liu2021 & $1.076\,/\,0.385$ & $2.122\,/\,1.446$ & $40$ & $165$ & $1.535$\\
+Tian2023 & $0.971\,/\,0.277$ & $2.357\,/\,0.746$ & $73$ & $481$ & $1.425$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\textbf{Coverage shift.} In 10C the lowest and highest coverage strata account for 33.5\% and 12.6\% of the real observations pooled across both A/B directions. The corresponding percentages in 12B are 39.6\% and 14.4\%. The bins are fixed from training, so occupancy can be uneven and some subclass bins are empty. With at least five cells in each compared bin, the coverage-conditioned average errors are 2.04 and 0.64 pp for grouped ZOIB and simDNAm.
+
+\textbf{Source-stratified real diagnostic.} For real subclasses with source labels and at least ten paired cells within a source, averages of the exact-one correlation over available source--subclass--direction records are 0.83 (Liu2023), 0.84 (Liu2021), 0.72 (Tian2023). This descriptive check does not adjust synthetic correlations for source, since comparable source assignments are not generated.
+
+\end{document}

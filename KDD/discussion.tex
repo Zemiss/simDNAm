@@ -1,0 +1,15 @@
+\section{Limitations and Ethical Considerations}
+\textbf{Scope of inference.}
+We randomize cells from selected brain subclasses and test well-covered regional means. The results do not estimate causal effects, CpG-resolution boundaries or donor requirements. The perturbation changes both mean and variance. The 5\% signal fraction affects the rejection threshold. The all-null rates in Table~\ref{tab:power} are noisy estimates and provide no general FDR guarantee. More cells from the same sample cannot substitute for independent donors.
+
+\textbf{Coverage and bias.}
+Exported fractions obscure read depth and technical sources of endpoint variation. Missingness can encode tissue quality or laboratory practice. Conditional mask independence and shared factor loadings cannot capture every local dependency. Rare subclasses, excluded cells and sparsely measured regions may behave differently. Filtering and exact subclass quotas favor populations represented in training. The human spatial discrepancy and whole-sample errors limit use outside the observed setting.
+
+\textbf{Privacy, consent and misuse.}
+Source studies document the collection context \cite{liu21,liu23,tian}. Secondary access does not imply consent for redistribution or linkage. We make no independent ethics determination. Use must respect source terms and applicable institutional review. The model offers no differential privacy guarantee. In particular, the empirical-mask control reuses whole training masks. Generated profiles or weights could expose rare patterns, support membership inference or be mistaken for new biological specimens. We report aggregate evidence and recommend access controls, disclosure testing and explicit synthetic provenance before any release.
+
+\section{Conclusion}
+Four-state decoding and low-rank coupling allow genome-wide simulation with controlled dependence. In Liu2023, a training estimate of the variance contributed by co-methylation identified groups of regions especially sensitive to losing that dependence. The simulator recovered much of this contrast even when absolute power was optimistic. A good intervention response cannot establish that a planned study has enough cells. That decision requires validation under the intended sampling scheme.
+
+\section*{Generative AI Usage}
+OpenAI Codex assisted with code, experiments, analysis, literature searches, figures, writing and review. Author verification and approval are pending.

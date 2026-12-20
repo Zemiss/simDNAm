@@ -1,0 +1,26 @@
+{
+  "split": "Liu2023-12B_190314",
+  "n_cells": 1106,
+  "n_windows": 272544,
+  "seconds": 94.02315849391744,
+  "peak_rss_mib": 1535.328125,
+  "input_bytes": [
+    274048534,
+    652286948,
+    688681257
+  ],
+  "same_axis": true,
+  "same_subclass_row_order": true,
+  "exact_mask_equality_B_C": true,
+  "mask_digest_B_C_packed_block_order_sha256": "73368d60159864778c5d2721cf5c793394dd95ac6f456c0703f394b0f8aa46f0",
+  "matrix_order": [
+    "真实留出",
+    "Independent ZOIB",
+    "条件Gaussian"
+  ],
+  "archived_names": [
+    "HeldoutReal.h5ad",
+    "data.h5ad",
+    "42_Gaussian.h5ad"
+  ]
+}

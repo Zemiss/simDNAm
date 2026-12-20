@@ -1,0 +1,53 @@
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/spatial.pdf}
+\caption{Raw within-subclass correlations by genomic separation in kb, with $k$ on ticks denoting thousands. Real split uses a training subset matched to the target's subclass and source counts. The human short-range contrast remains underestimated. The panels use 3, 1 and 3 eligible subclasses, respectively.}\label{fig:spatial}
+\Description{Real curves generally fall with genomic distance. Synthetic values retain a positive background in mouse. The generated human curve is nearly flat.}
+\end{figure*}
+
+\subsection{Factorial ablation and refinement}
+\begin{table*}[t]
+\caption{Liu2023 mechanism tests. Each row averages training seeds 42, 43 and 44 with generation fixed at 42. Statistical marginals are deterministic. SVD and refined rows fit separate residuals for each decoder. The no-atoms control retains the neural mask and refined copula. Units follow Table~\ref{tab:main}.}\label{tab:factor}
+\centering
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrr@{}}
+\toprule
+Decoder & Dependence & Marginal $W_1$ & Endpoint & Missing $W_1$ & A2 & Raw & miLISI & Cell $W_1$\\\midrule
+\rowsinput tables/factor.tex 
+\bottomrule
+\end{tabular*}
+\end{table*}
+Table~\ref{tab:factor} isolates the two components. We cross two marginal models (fixed statistical table or trained neural decoder) with two residual models (independence or a rank-32 copula). Each arm uses its own training residuals and the same internal split. The neural fits change initialization and optimization randomness. Statistical seeds vary only the randomized factor fit. We reuse the original seed-42 VAE and refit the other two. All generations fix the latent and observation random seeds, and we verify identical masks within each decoder and seed. The existing internally selected amplitude 1.5 is frozen for both decoders. Separate common-support intersections within each table lead to small differences for shared rows.
+
+\paragraph{H1: endpoint mass matters even with a fixed mask.}
+Removing endpoint mass and sampling all measured entries from the interior Beta raises endpoint error to 56.72 pp by construction. More informatively, cell-mean error exceeds 13 pp in all three fits. This is an intervention at generation time. It tests whether the learned interior law can stand in for all observed values, without retraining it for this different task. The statistical four-state table already recovers pooled endpoints closely. Neural conditioning primarily improves the distribution of cell missingness, from 4.90 pp with fixed marginals to about 1.40 pp.
+
+\paragraph{H2: residual dependence has a distinct effect.}
+Across neural fits the refined copula reduces mean A2 from 0.00513 to 0.00273 and raises miLISI from 1.550 to 1.807. It reduces cell-mean error by about 0.24 pp, compared with about 0.09 pp under fixed statistical marginals. The latter also benefit on A2 and mixing, and can match or surpass neural decoding on those metrics. The components thus have complementary effects on cell variation, with no uniform ordering. Cell-invariant, window-specific observation probabilities within a subclass miss much of the between-cell spread in coverage.
+
+\paragraph{Does mixed-likelihood refinement earn its cost?}
+At fixed neural marginals, refinement reduces A2 relative to SVD by 0.000137, 0.000063 and 0.000007 across the three fits. It increases raw error in all three fits and slightly reduces miLISI in the first two. The SVD initialization already captures most of the observed gain. We retain the original refined model for comparability and treat refinement as optional. The data do not support a claim that this optimization is necessary.
+
+\subsection{Rank and measured scaling}
+\begin{table}[t]
+\centering\small
+\caption{Frozen Liu2023 VAE, seed 42. Times in seconds for fitting factors from cached residuals and generating 1,169 cells. Spatial errors use $10^3$ scaling.}\label{tab:rank}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
+\toprule
+Rank & $W_1$ & A2 & Raw & miLISI & Fit & Draw\\\midrule
+\rowsinput tables/rank.tex 
+\bottomrule
+\end{tabular*}
+\end{table}
+Across ranks 8--128, marginal $W_1$ stays within 0.0002, while spatial errors are nonmonotone (Table~\ref{tab:rank}). Rank 64 has the lowest A2 here, and rank 8 the highest mixing. We keep the original rank 32. Reusing residuals isolates the cost of changing the factorization. The fixed training schedule, data movement and inverse Beta calculations limit what wall times alone reveal about arithmetic cost.
+
+\begin{table*}[t]
+\centering
+\caption{Nested windows, one fresh process and fit per prefix on an RTX PRO 5000 72 GB. Times in seconds. Fit includes SVD and refinement. Train sums decoder and prior, residual construction and factor fit. Draw times 1,169 full cells. Peak allocated GPU memory and process peak RSS are in GiB.}\label{tab:scale}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rrrrrrrr@{}}
+\toprule
+Windows & Decoder + prior & Residuals & Fit & Train & Draw & GPU & RSS\\\midrule
+\rowsinput tables/scale.tex 
+\bottomrule
+\end{tabular*}
+\end{table*}
+Table~\ref{tab:scale} holds the numbers of cells, epochs and decoder columns sampled per update fixed. The encoder sees the full prefix. We synchronize the GPU at stage boundaries and exclude loading the input cache and writing the generated matrix. Timings include checkpoint writing during training. Prefixes differ in genomic composition and the number of updates per window. At 272,544 windows the full fit takes 196.0 s and generation takes 56.7 s. Peak allocation is 6.99 GiB on the GPU. Residual construction alone takes 102.8 s, far more than factor estimation (11.8 s). These measurements test resource feasibility and cannot establish convergence at fixed accuracy.

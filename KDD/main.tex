@@ -1,0 +1,114 @@
+\PassOptionsToClass{balance=false}{acmart}
+\documentclass[sigconf,review]{acmart}
+\usepackage{tikz}
+\setcopyright{none}
+\settopmatter{printfolios=true}
+\acmConference[KDD '27, AI for Sciences]{KDD 2027 AI for Sciences Track}{August 1--5, 2027}{San Jose, CA, USA}
+\acmYear{2027}
+\acmDOI{}
+\acmISBN{}
+\newcommand{\simdna}{\textsc{simDNAm}}
+\makeatletter
+\let\rowsinput\@@input
+\makeatother
+\newcommand{\tabhead}{Split & Generator & Marginal $W_1$ & Endpoint & Missing $W_1$ & A2 & Raw & miLISI & Cell $W_1$ \\}
+\begin{document}
+\title[Single-cell methylome simulation for regional power estimation]{simDNAm: Scalable Single-Cell DNA Methylome Simulation via Mixed-State Decoding and Residual Copulas}
+\IfFileExists{authors.tex}{\input{authors}}{
+\author{Internal draft pending author and affiliation confirmation}
+\renewcommand{\shortauthors}{Internal draft}
+}
+\begin{abstract}
+How many cells per group would detect a regional change in DNA methylation? Even a simulator with exact single-window distributions can give an optimistic answer when it loses covariance among windows. \simdna{} combines a four-state conditional decoder with a low-rank residual Gaussian copula over up to 308,814 genomic windows. On three brain atlases it reduces endpoint and cell-mean distribution errors relative to independent inflated Beta draws with empirical masks. We derive the fraction of regional variance that independent permutation removes in expectation. We use this training statistic to identify regions where power should be especially sensitive to dependence. On a second panel of 40-kb regions in Liu2023, breaking dependence raises real-cell power 2.79 percentage points more in the upper than the lower third of the score. Three simulator fits recover 2.31--2.73 points, versus 0.32--0.40 without residual coupling. The contrast persists in two held-out samples but remains uncertain in the other atlases. On the primary Liu2023 cell split, mean absolute power error is 0.61--0.87 points across fits. Direct resampling of training cells is competitive. Neither approach anticipates the power loss in unseen samples. With one fit per held-out sample, the simulator underestimates the interpolated 80\% crossing of subclass-averaged power curves by about 10 and 12 cells per group. These results concern randomized cells under controlled perturbations and cannot determine donor requirements.
+\end{abstract}
+\ccsdesc[500]{Applied computing~Computational biology}
+\ccsdesc[300]{Computing methodologies~Modeling and simulation}
+\keywords{Single-cell DNA methylation, simulation, Gaussian copulas, power estimation}
+\maketitle
+\section{Introduction}
+An experimenter can sequence more nuclei from a tissue specimen, but how much would this improve the chance of detecting a differentially methylated region (DMR)? Brain atlases provide examples of the distributions that such a calculation must respect \cite{liu21,liu23,tian}. They do not provide repeated studies at every group size or a known set of differential regions. Simulation offers a way to vary cell numbers under controlled effects. Its scientific value depends on whether it predicts the result of running the same analysis on real cells.
+
+Two features of these records complicate the calculation. First, among 1,169 held-out mouse nuclei from Liu2023, 20.09\% of 10-kb entries are missing and 56.72\% of observed entries lie exactly at zero or one. A missing value contributes no measurement to a regional average. A measured zero changes both the numerator's interpretation and the number of terms in that average. Smoothing endpoint observations into the interior can also change the variation available for a test.
+
+Second, regional tests combine observations. For a fixed set $J$ of $b$ measured windows, the conditional variance of the cell's average satisfies
+\begin{equation}\label{eq:why}
+ b^2\operatorname{Var}(\bar X_J\mid J,c)=
+ \sum_{j\in J}V_j+2\sum_{j<k\in J}C_{jk},
+\end{equation}
+where variances $V_j$ and covariances $C_{jk}$ condition on the same observed set and subclass $c$. Across cells, the set itself changes. Even excellent one-window fits can give incorrect standard errors when the simulator misses covariance or variation in coverage. Storing one dense double-precision matrix at 272,544 windows would take approximately 553 GiB.
+
+We test two hypotheses. \textbf{H1} predicts that separating the four observation states improves recovery of the measured distribution, particularly its endpoint frequencies. \textbf{H2} predicts that dependence remaining after cell conditioning matters for co-methylation and within-subclass variation, and can be represented at genome scale. We test the consequence of H2 for regional power separately. Accurate average correlation need not imply an accurate power curve.
+
+Our design pairs a four-state conditional decoder with a low-rank residual Gaussian copula. It permits a direct intervention on dependence while fixing the mask, cell representation and one-window law. We compare this intervention under both statistical and neural marginals, then ask whether the resulting profiles reproduce the number of cells needed to cross a power threshold. Using Eq.~\eqref{eq:why}, we predict from training data which regions will be sensitive to lost dependence. We test this prediction on other genomic positions, compare direct reuse of pilot cells and ask whether the power decision survives a change of specimen.
+
+\section{Related Work}
+\textbf{Methylation models and experimental design.}
+WGBSSuite simulates bisulphite sequencing data for differential methylation benchmarks \cite{wg}. At single-cell resolution, scMET models methylated counts conditional on coverage with a hierarchical Beta-binomial model and includes simulation experiments \cite{met}. MethylVI learns latent structure from methylated counts and coverage \cite{vi}. These models address a different observation problem from the exported fractions studied here. A fraction of one half could reflect one success in two trials or fifty in a hundred. Inferring a trial count from that fraction would fix a sampling variance without evidence. scDMV already uses zero--one inflated Beta mixtures for single-cell methylation variability \cite{dmv}. Our question is how to jointly simulate missingness, endpoints and dependence well enough to reproduce a regional detection experiment.
+
+\textbf{Conditional simulation and dependence.}
+scDesign3 couples fitted feature distributions through copulas for single-cell and spatial simulation \cite{design}. Gaussian factor copulas for mixed variables also have a substantial statistical history \cite{murray}. We build on both ideas. We separate the mask from the observed-value copula, fit its loadings to residuals of a cell-specific mixed distribution, and evaluate the statistical consequences of that separation. A Perceiver \cite{jaegle2021perceiver} implements the high-dimensional encoder in a variational model \cite{kingma2014auto}. A diffusion transformer \cite{dit} provides an optional prior comparison.
+
+\input{figures/workflow}
+\section{Method}
+Figure~\ref{fig:method} shows how the two fitted components enter the same regional experiment.
+\subsection{Four-state conditional decoding}
+For cell $i$ we supply subclass $c_i$ and draw a latent state $z_i$. Write $h_i=(c_i,z_i)$. Each record $X_{ij}$ is missing ($\varnothing$) or a fraction in $[0,1]$. Internally the decoder uses $Y=1-X$ for measured entries, so its lower atom represents $X=1$. All evaluations return to $X$. Suppressing indices, let $\pi=(\pi_m,\pi_0,\pi_1,\pi_b)$ denote probabilities for missing, $Y=0$, $Y=1$ and interior. With respect to counting mass at the three isolated states plus Lebesgue measure on $(0,1)$, the density is
+\begin{equation}
+ p(y\mid h)=
+ \begin{cases}
+ \pi_s & s\in\{m,0,1\},\\
+ \pi_b y^{a-1}(1-y)^{b-1}/B(a,b)&0<y<1 .
+ \end{cases}
+\end{equation}
+The decoder adds a neural adjustment to a subclass-by-window table of four logits and two unconstrained shape parameters. Softmax normalizes the logits. Softplus followed by clipping to $[0.06,90]$ yields the shapes. For class size $n_c$ and state counts $n_{cjs}$, the initial probability is
+\[
+ \widehat\pi_{cjs}=(n_{cjs}+7p_{js})/(n_c+7),\qquad
+ p_{js}=(\textstyle\sum_c n_{cjs}+1/2)/(N+2).
+\]
+We shrink interior moments separately (Appendix~\ref{app:fit}). This initialized table alone defines the statistical arm.
+
+The encoder projects blocks of 256 values and observation bits to width 64. Eight learned queries conditioned on subclass attend to the blocks and then to each other. A diagonal Gaussian posterior produces eight 64-dimensional tokens. A window embedding queries these tokens in the decoder. For each training batch, we average state cross-entropy over sampled entries, average negative Beta log density over interiors only, and add a normalized KL penalty toward a standard Gaussian. Separate normalization gives the interior term a stable weight as coverage varies. This is a weighted training objective, distinct from the joint data log likelihood.
+
+\paragraph{Generating new cell states.}
+After fitting, we flatten posterior means $\mu_i$ and diagonal variances $v_i$. In each subclass we sample
+\[
+ z=\bar\mu_c+n_c^{-1/2}\sum_{i:c_i=c}g_i(\mu_i-\bar\mu_c)
+     +\sqrt{\bar v_c}\odot e,
+\]
+where $g_i$ and entries of $e$ are independent standard normals. This Gaussian matches the first two moments of the training posterior mixture. The default needs no diffusion training. The optional DiT comparison replaces the latent prior.
+
+\subsection{Low-rank residual Gaussian copula}
+Let $F_j$ be the conditional CDF of measured $Y_j$ given $h$. Write $q_s=\pi_s/(1-\pi_m)$ for $s=0,1,b$. Then $F_j(y)=q_0+q_b I_y(a,b)$ for $0\le y<1$, with regularized incomplete Beta function $I$. Draw missing indicators independently given $h$, using $\pi_m$. Independently of those draws, take a shared $r$-vector $\eta$ and local scalars $\epsilon_j$, all standard normal. With learned row $w_j$ and amplitude $\gamma$, form
+\begin{equation}\label{eq:sample}
+ T_j=\frac{\gamma w_j^\top\eta+\epsilon_j}{\sqrt{1+\gamma^2\|w_j\|^2}},
+ \qquad Y_j=F_j^{-1}(\Phi(T_j)).
+\end{equation}
+Only measured entries are returned. The generalized inverse maps the lower and upper probability intervals to atoms.
+
+\paragraph{What this construction preserves.}
+For $D_{jj}=1+\gamma^2\|w_j\|^2$, the latent correlation is
+$D^{-1/2}(I+\gamma^2WW^\top)D^{-1/2}$. Its diagonal is one, and its quadratic form is strictly positive on nonzero vectors by the identity term. Thus each $\Phi(T_j)$ is uniform, even conditional on the observation mask given $h$. The quantile map preserves the measured marginal including both jumps. Combining it with the mask recovers the four probabilities for every $\gamma$. This population identity does not guarantee matching the real distribution, finite-sample equality, or arbitrary residual dependence between masks and values.
+
+\paragraph{Estimating residuals.}
+We condition on posterior means for fitting. An interior value implies $t=\Phi^{-1}(F_j(y))$. The lower and upper atoms imply $T_j\le a_0=\Phi^{-1}(q_0)$ and $T_j\ge a_1=\Phi^{-1}(1-q_1)$. For initialization we substitute truncated-normal means $-\phi(a_0)/\Phi(a_0)$ and $\phi(a_1)/\Phi(-a_1)$. We center observed scores by subclass and window, fill remaining residuals with zero, and apply a blocked randomized SVD. A missing residual contributes no observation to the pair likelihood.
+
+\paragraph{Pairwise refinement.}
+For a jointly observed pair, normalize raw rows at unit amplitude to obtain correlation $\rho$. Divide its joint contribution by the product of the fitted marginal contributions. With $\phi_\rho,\Phi_\rho$ denoting bivariate normal density and CDF, the three likelihood ratios are
+\begin{align}
+ R_{cc}&=\phi_\rho(t,u)/[\phi(t)\phi(u)],\nonumber\\
+ R_{ca}&=\Phi\big((d-s\rho t)/\sqrt{1-\rho^2}\big)/\Phi(d),\label{eq:ratio}\\
+ R_{aa}&=\Phi_{s_1s_2\rho}(d_1,d_2)/[\Phi(d_1)\Phi(d_2)].\nonumber
+\end{align}
+Here $c$ denotes a continuous value and $a$ an atom expressed as $sT\le d$, with $(s,d)=(1,a_0)$ or $(-1,-a_1)$. The first ratio cancels the two change-of-variable Jacobians. The second integrates one conditional Gaussian tail, and the third integrates a rectangle after reflecting upper tails. We minimize the negative mean log ratio plus a squared displacement penalty from SVD on sampled rows. Sampling mixes genome-wide pairs with pairs 10 kb, 100 kb and 1 Mb apart. This composite objective fits a shared dependence pattern across subclasses. We evaluate the initialized and refined loadings at the same amplitude.
+
+\paragraph{Resource requirements.}
+For $M$ windows, $C$ subclasses and fixed widths, decoder tables and embeddings scale as $O(CM+Md)$, with embedding width $d$. With a fixed number of latent queries, block attention costs linear work in $M$. A rank-$r$ copula stores $Mr$ loadings and uses $O(Mr)$ work per generated cell. The blocked range finder requires $O(NMr)$ work for fixed passes. Pair evaluation costs $O(Pr+BP)$ per step for $P$ pairs and $B$ sampled cells, with additional $O(Mr)$ dense Adam updates. Our implementation caches $O(NM)$ training entries and score arrays. A materialized batch of $b$ outputs also costs $O(bM)$. Linear scaling in window count at fixed $N,C,r$ does not make total memory equal to the loading size.
+
+\input{experiments}
+\input{application}
+\input{discussion}
+\clearpage
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+\input{appendix}
+\end{document}
